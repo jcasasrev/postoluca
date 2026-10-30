@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rodada POS, mockup</title>
+<meta name="description" content="Mockup interactivo del punto de venta multiempresa Rodada.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%231E5631'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23FFFAEE' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23FFFAEE'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-pending">
+
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-chainring" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/>
+    <circle cx="16" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="2"/>
+    <circle cx="16" cy="9.5" r="1.5" fill="currentColor"/>
+    <circle cx="21.2" cy="12.9" r="1.5" fill="currentColor"/>
+    <circle cx="21.2" cy="19.1" r="1.5" fill="currentColor"/>
+    <circle cx="16" cy="22.5" r="1.5" fill="currentColor"/>
+    <circle cx="10.8" cy="19.1" r="1.5" fill="currentColor"/>
+    <circle cx="10.8" cy="12.9" r="1.5" fill="currentColor"/>
+    <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M16 3v2.2M16 26.8V29M3 16h2.2M26.8 16H29M6.8 6.8l1.6 1.6M23.6 23.6l1.6 1.6M25.2 6.8l-1.6 1.6M8.4 23.6l-1.6 1.6"/>
+    </g>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4.5 4.5L19 7"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.7 2.7L16.5 9"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4 2.6 20h18.8z"/><path d="M12 10v4"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/><circle cx="17" cy="12" r=".8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9a13 13 0 0 1 16 0"/><path d="M7 12.5a8.5 8.5 0 0 1 10 0"/><path d="M9.8 16a4.2 4.2 0 0 1 4.4 0"/><circle cx="12" cy="19" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 9a13 13 0 0 1 16 0"/><path d="M7 12.5a8.5 8.5 0 0 1 4-2.1"/><path d="M13.6 10.6a8.5 8.5 0 0 1 3.4 1.9"/><path d="M9.8 16a4.2 4.2 0 0 1 4.4 0"/><circle cx="12" cy="19" r=".9" fill="currentColor" stroke="none"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-4 3.3-6 7-6s6.3 2 7 6"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v9h16v-9"/><path d="m3 10 2-6h14l2 6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6.5 9.2v.01M17.5 14.8v.01"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="i-transfer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 9 12 4l9 5"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18M12 9v9"/></symbol>
+  <symbol id="i-mix" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="12" r="4.5"/><circle cx="16" cy="12" r="4.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 8 8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8M12 12v8"/></symbol>
+  <symbol id="i-warehouse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V8l9-4 9 4v13"/><path d="M7 21v-8h10v8M7 17h10"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V7M16 16v-3M20 16v-7"/></symbol>
+  <symbol id="i-invoice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5"/><path d="M10 12h5M10 16h5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h14l-3.5-3.5M20 17H6l3.5 3.5"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.2 5.5"/><path d="M20 5v6h-6"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v9H3zM14 9h3.5l3.5 3.5V15h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-bike" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="31" r="7.5"/><circle cx="36" cy="31" r="7.5"/><path d="M12 31h11l4-11M23 31l8-11M20.5 19.5h11M23 31h13M20.5 19.5l2.5 11.5M20.5 19.5l-2.5 2M31.5 19.5l4.5 11.5"/><circle cx="23" cy="31" r="2.5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M18 10h.01M7 14h10"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="p-tube" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="23" cy="25" r="15"/><circle cx="23" cy="25" r="7"/><path d="m34 14 5-5"/><path d="M36 7h5v5"/></symbol>
+  <symbol id="p-chain" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="13" cy="31" r="5.5"/><circle cx="24" cy="24" r="5.5"/><circle cx="35" cy="17" r="5.5"/><path d="M17.5 27.5 19.5 26M28.5 21.5l2-1.5M13 36.5v4M35 11.5v-4"/></symbol>
+  <symbol id="p-wrench" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M30 9a9 9 0 0 0-10.2 12.6L8 33.4a4 4 0 0 0 5.6 5.6l11.8-11.8A9 9 0 0 0 38 17l-5.5 5.5-5-1-1-5z"/></symbol>
+  <symbol id="p-helmet" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 30a15 15 0 0 1 30 0v3H9z"/><path d="M9 33h33M19 17v7M25 16v8M31 18v6M15 33l-2 5M33 33l2 5"/></symbol>
+  <symbol id="p-tire" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="11"/><path d="M24 4v5M24 39v5M4 24h5M39 24h5M9.9 9.9l3.5 3.5M34.6 34.6l3.5 3.5M38.1 9.9l-3.5 3.5M13.4 34.6l-3.5 3.5"/></symbol>
+  <symbol id="p-light" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="19" width="20" height="14" rx="4"/><path d="M23 19v-4h4v4M15 24H7M9 30H5M13 36l-2.5 2.5"/></symbol>
+  <symbol id="p-disc" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="23" cy="24" r="14"/><circle cx="23" cy="24" r="5"/><circle cx="23" cy="15" r="1" fill="currentColor"/><circle cx="31" cy="20" r="1" fill="currentColor"/><circle cx="31" cy="28" r="1" fill="currentColor"/><circle cx="23" cy="33" r="1" fill="currentColor"/><circle cx="15" cy="28" r="1" fill="currentColor"/><circle cx="15" cy="20" r="1" fill="currentColor"/><path d="M35 14a13 13 0 0 1 0 20"/></symbol>
+  <symbol id="p-grip" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="8" y="18" width="32" height="12" rx="6"/><path d="M15 22v4M21 22v4M27 22v4M33 22v4"/></symbol>
+  <symbol id="p-pedal" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="26" width="26" height="9" rx="2"/><path d="M23 26V14"/><circle cx="23" cy="12" r="3"/><path d="M16 30h.01M30 30h.01" stroke-width="2.2"/></symbol>
+  <symbol id="p-glove" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 38V22c0-1.7 1.2-3 2.8-3 1.5 0 2.6 1.1 2.9 2.6V16c0-1.7 1.3-3 3-3s3 1.3 3 3v5.5c.3-1.4 1.3-2.4 2.7-2.4 1.6 0 2.8 1.3 2.8 3V29c0 5-3.4 9-8.3 9H24c-3.9 0-7-3.1-7-7z"/><path d="M20.5 31h9"/></symbol>
+  <symbol id="p-tool" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14 34 18-18"/><path d="m27 13 8 8-5 2-5-5z"/><path d="m12 32-2 2a3 3 0 0 0 4 4l2-2"/><path d="m20 38 8-8"/></symbol>
+  <symbol id="p-bike" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="31" r="7.5"/><circle cx="36" cy="31" r="7.5"/><path d="M12 31h11l4-11M23 31l8-11M20.5 19.5h11M23 31h13M20.5 19.5l2.5 11.5M20.5 19.5l-2.5 2M31.5 19.5l4.5 11.5"/><circle cx="23" cy="31" r="2.5"/></symbol>
+</svg>
+
+<div class="login" id="loginScreen">
+  <section class="login-brand" aria-label="Rodada punto de venta">
+    <header class="login-brand-head">
+      <div class="brand login-brand-logo">
+        <svg class="brand-mark" aria-hidden="true"><use href="#i-chainring"/></svg>
+        <div>
+          <span class="brand-word">rodada</span>
+          <span class="brand-sub">punto de venta</span>
+        </div>
+      </div>
+      <span class="login-terminal"><span class="login-terminal-dot"></span><span id="loginTerminalLabel">Caja 03 · Centro</span></span>
+    </header>
+
+    <div class="login-brand-body">
+      <p class="login-kicker">Acceso a la operación</p>
+      <h1 class="login-headline">Abre caja.<br><em>Todo listo</em> para vender.</h1>
+      <p class="login-lede">Ventas, apartados, crédito y cobranza en un solo lugar. Tu sesión conserva la caja y la cola de sincronización de este equipo.</p>
+    </div>
+
+    <div class="login-ticket-wrap" aria-hidden="true">
+      <div class="login-ring"></div>
+      <div class="login-ticket">
+        <div class="login-ticket-head"><span>Rodada POS</span><span id="loginTicketShift">Turno 12</span></div>
+        <div class="login-ticket-main"><span id="loginTicketState">Caja lista</span><strong id="loginTicketTime">08:02</strong></div>
+        <div class="login-ticket-row"><span>Sucursal</span><strong id="loginTicketBranch">Centro</strong></div>
+        <div class="login-ticket-row"><span>Impresora</span><strong>POS80 · OK</strong></div>
+        <div class="login-ticket-row"><span>Sincronización</span><strong>En línea</strong></div>
+        <div class="login-ticket-foot">
+          <svg aria-hidden="true"><use href="#i-check-circle"/></svg>
+          <span>Operación local-first protegida</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="login-brand-foot">Grupo Rodada · Punto de venta multiempresa</p>
+  </section>
+
+  <section class="login-panel">
+    <div class="login-topline">
+      <span><span class="login-live-dot"></span>Terminal autorizada</span>
+      <span id="loginCompanyLabel">Bicicletas del Centro</span>
+    </div>
+
+    <form class="login-card" id="loginForm" novalidate>
+      <div class="login-mobile-brand">
+        <svg aria-hidden="true"><use href="#i-chainring"/></svg>
+        <div><span>rodada</span><small>punto de venta</small></div>
+      </div>
+
+      <p class="login-eyebrow">Iniciar sesión</p>
+      <h2 class="login-title">Tu caja te espera</h2>
+      <p class="login-sub">Ingresa con tu cuenta para operar <strong id="loginContextLabel">Sucursal Centro · Caja 03</strong>.</p>
+
+      <label class="login-field">
+        <span>Usuario</span>
+        <span class="login-input">
+          <svg aria-hidden="true"><use href="#i-user"/></svg>
+          <input id="loginUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu.usuario" required>
+        </span>
+      </label>
+
+      <div class="login-field">
+        <label for="loginPassword">Contraseña</label>
+        <span class="login-input">
+          <svg aria-hidden="true"><use href="#i-lock"/></svg>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
+          <button class="login-eye" id="loginTogglePassword" type="button" aria-label="Mostrar contraseña" aria-pressed="false"><svg aria-hidden="true"><use href="#i-eye"/></svg></button>
+        </span>
+      </div>
+
+      <div class="login-meta">
+        <span><svg aria-hidden="true"><use href="#i-shield"/></svg>Sesión local en este equipo</span>
+        <button class="login-help" id="loginHelp" type="button">¿Olvidaste tu contraseña?</button>
+      </div>
+
+      <p class="login-message" id="loginMessage" role="alert" aria-live="polite" hidden></p>
+
+      <button class="btn btn-primary login-submit" id="loginSubmit" type="submit">
+        <span>Entrar a caja</span>
+        <svg aria-hidden="true"><use href="#i-chevron-right"/></svg>
+      </button>
+
+      <div class="login-demo">
+        <div class="login-demo-head"><span>Accesos de demostración</span><span>Elige una cuenta</span></div>
+        <div class="login-demo-grid">
+          <button class="login-demo-option" type="button" data-demo-user="admin">
+            <span class="login-demo-avatar">AM</span>
+            <span class="login-demo-copy"><strong>Administración · Matriz</strong><small>admin / admin123</small></span>
+            <svg aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </button>
+          <button class="login-demo-option" type="button" data-demo-user="cajero01">
+            <span class="login-demo-avatar">CM</span>
+            <span class="login-demo-copy"><strong>Caja · Sucursal</strong><small>cajero01 / 1234</small></span>
+            <svg aria-hidden="true"><use href="#i-chevron-right"/></svg>
+          </button>
+        </div>
+        <p class="login-demo-note">Selecciona una cuenta para llenar el formulario.</p>
+      </div>
+    </form>
+
+    <footer class="login-foot"><span>© 2026 Rodada POS</span><span>v1.0 · Mockup interactivo</span></footer>
+  </section>
+</div>
+
+<div class="app" id="app" aria-hidden="true" inert>
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" aria-hidden="true"><use href="#i-chainring"/></svg>
+      <div>
+        <span class="brand-word">rodada</span>
+        <span class="brand-sub">punto de venta</span>
+      </div>
+    </div>
+
+    <button class="company-switch" id="companySwitchBtn" aria-haspopup="dialog">
+      <span class="company-icon"><svg aria-hidden="true"><use href="#i-building"/></svg></span>
+      <span class="company-switch-text">
+        <span class="company-caption">Empresa activa</span>
+        <span class="company-name" id="companyName">Bicicletas del Centro</span>
+        <span class="company-rfc" id="companyRfc">BDC850214KJ3</span>
+      </span>
+      <svg class="chev" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </button>
+
+    <div class="context-row">
+      <svg aria-hidden="true"><use href="#i-store"/></svg>
+      <div>
+        <span id="ctxBranch">Sucursal Centro</span>
+        <span id="ctxRegister">Caja 03, turno 12</span>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Secciones del punto de venta">
+      <span class="nav-label">Operación</span>
+      <button class="nav-item is-active" data-view="venta">
+        <svg aria-hidden="true"><use href="#i-receipt"/></svg><span>Venta</span><span class="nav-kbd">F1</span>
+      </button>
+      <button class="nav-item" data-view="turno">
+        <svg aria-hidden="true"><use href="#i-cash"/></svg><span>Turno y caja</span>
+      </button>
+      <button class="nav-item" data-view="inventario">
+        <svg aria-hidden="true"><use href="#i-box"/></svg><span>Inventario</span><span class="nav-badge" id="navLowStock">3</span>
+      </button>
+      <button class="nav-item" data-view="devoluciones">
+        <svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Devoluciones</span>
+      </button>
+      <button class="nav-item" data-view="pagos">
+        <svg aria-hidden="true"><use href="#i-cash"/></svg><span>Pagos y cobranza</span><span class="nav-badge" id="navPaymentsDue">3</span>
+      </button>
+      <span class="nav-label">Control</span>
+      <button class="nav-item" data-view="reportes">
+        <svg aria-hidden="true"><use href="#i-chart"/></svg><span>Reportes</span>
+      </button>
+      <button class="nav-item" data-view="facturacion">
+        <svg aria-hidden="true"><use href="#i-invoice"/></svg><span>Facturación</span>
+      </button>
+      <button class="nav-item" data-view="intercompany">
+        <svg aria-hidden="true"><use href="#i-swap"/></svg><span>Intercompany</span><span class="nav-badge nav-badge-quiet">2</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sync-card">
+        <div class="sync-line">
+          <span class="live-dot" id="sideDot"></span>
+          <span id="sideSyncLabel">En línea</span>
+          <button class="link-btn" id="syncDetailsBtn">Detalle</button>
+        </div>
+        <p id="sideSyncMeta">Todo sincronizado</p>
+      </div>
+      <div class="printer-line">
+        <svg aria-hidden="true"><use href="#i-printer"/></svg>
+        <span>POS80 lista</span>
+        <span class="mini-dot"></span>
+      </div>
+      <div class="user-card">
+        <button class="avatar" id="userAvatar" type="button" aria-label="Abrir opciones de sesión">AM</button>
+        <div class="user-card-text">
+          <p class="user-name" id="userName">Ana Martínez</p>
+          <p class="user-role" id="userRole">Cajera, turno 12</p>
+        </div>
+        <button class="icon-btn icon-btn-dark" id="userMenuBtn" aria-label="Opciones de usuario"><svg aria-hidden="true"><use href="#i-more"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="mobile-brand">
+        <svg aria-hidden="true"><use href="#i-chainring"/></svg>
+      </div>
+      <div class="topbar-title">
+        <p class="topbar-kicker">
+          <span>Grupo Rodada</span><span class="sep"></span><span id="topbarCompany">Bicicletas del Centro</span>
+        </p>
+        <h1 id="viewTitle">Venta</h1>
+      </div>
+      <div class="topbar-side">
+        <div class="topbar-time">
+          <span class="clock" id="clock">12:41</span>
+          <span class="date" id="todayLabel">vie 23 oct</span>
+        </div>
+        <div class="status-wrap" id="connWrap">
+          <button class="status-pill" id="connectionBtn" aria-expanded="false">
+            <span class="status-dot"></span><span id="connectionLabel">En línea</span>
+          </button>
+          <div class="popover status-popover" id="connectionPopover" hidden>
+            <p class="popover-title">Conexión del dispositivo</p>
+            <p class="popover-text" id="connectionText">Sincronizado. Puedes operar sin conexión y las ventas se envían al reconectar.</p>
+            <div class="switch-row">
+              <span>Simular sin conexión</span>
+              <label class="switch">
+                <input type="checkbox" id="offlineToggle">
+                <span class="switch-track" aria-hidden="true"></span>
+              </label>
+            </div>
+            <div class="popover-foot">
+              <span id="outboxCount">0 en cola</span>
+              <button class="btn btn-outline btn-sm" id="syncNowBtn">Sincronizar ahora</button>
+            </div>
+          </div>
+        </div>
+        <div class="status-wrap" id="printerWrap">
+          <button class="status-pill" id="printerBtn" aria-expanded="false">
+            <span class="status-dot status-dot-ink"></span><span>POS80</span>
+          </button>
+          <div class="popover status-popover popover-right" id="printerPopover" hidden>
+            <p class="popover-title">Impresora POS80</p>
+            <p class="popover-text">Lista, 0 trabajos en cola. Papel 80 mm, 48 columnas. El cajón se abre con la venta en efectivo.</p>
+            <div class="popover-foot">
+              <span class="ok-text"><span class="mini-dot"></span> Sin errores</span>
+              <button class="btn btn-outline btn-sm" id="reprintLastBtn">Reimprimir último ticket</button>
+            </div>
+          </div>
+        </div>
+        <button class="topbar-user" id="topbarUserBtn" type="button" aria-label="Opciones de sesión"><span id="topbarUserInitials">AM</span></button>
+      </div>
+    </header>
+
+    <main class="views" id="views">
+
+      <section class="view view-venta is-active" id="view-venta">
+        <div class="sale-layout">
+          <div class="catalog">
+            <div class="catalog-head">
+              <div>
+                <h2 class="display-md">Mostrador</h2>
+                <p class="lede">Busca, escanea o toca un producto para sumarlo al ticket.</p>
+              </div>
+              <div class="promo-chip">
+                <svg aria-hidden="true"><use href="#i-tag"/></svg>
+                <span><strong id="promoTitle">Promo vigente</strong><br><span id="promoText">2.ª cámara al 50% hasta el 31 oct</span></span>
+              </div>
+            </div>
+
+            <div class="search-row">
+              <label class="search-field">
+                <svg aria-hidden="true"><use href="#i-search"/></svg>
+                <input id="productSearch" type="search" placeholder="Buscar producto, SKU o código de barras" autocomplete="off" aria-label="Buscar producto">
+                <kbd>/</kbd>
+              </label>
+              <button class="btn btn-outline scan-btn" id="scanBtn">
+                <svg aria-hidden="true"><use href="#i-scan"/></svg>Escanear
+              </button>
+            </div>
+
+            <div class="family-bar" id="familyBar" role="group" aria-label="Filtrar por familia"></div>
+
+            <div class="product-grid" id="productGrid" aria-live="polite"></div>
+            <div class="empty-catalog" id="noProducts" hidden>
+              <svg aria-hidden="true"><use href="#i-search"/></svg>
+              <h3>Sin resultados</h3>
+              <p>Prueba con otro nombre, SKU o familia.</p>
+              <button class="btn btn-outline btn-sm" id="clearSearchBtn">Limpiar búsqueda</button>
+            </div>
+
+            <div class="catalog-foot">
+              <span><kbd>/</kbd> buscar</span>
+              <span><kbd>F2</kbd> cobrar</span>
+              <span><kbd>F3</kbd> pendiente</span>
+              <span><kbd>F4</kbd> nueva</span>
+              <span><kbd>Esc</kbd> cerrar</span>
+              <span class="catalog-foot-right">Catálogo de <span id="catalogCompany">Bicicletas del Centro</span></span>
+            </div>
+          </div>
+
+          <aside class="ticket-rail" id="ticketRail" aria-label="Ticket de venta">
+            <div class="ticket-paper">
+              <div class="ticket-head">
+                <div>
+                  <p class="ticket-label">Venta en curso</p>
+                  <p class="ticket-folio" id="ticketFolio">T-001284</p>
+                  <button class="pending-link" id="pendingBtn">
+                    <svg aria-hidden="true"><use href="#i-clock"/></svg>
+                    <span>Ventas pendientes</span>
+                    <b id="pendingCount">0</b>
+                  </button>
+                </div>
+                <svg class="barcode" viewBox="0 0 74 26" aria-hidden="true">
+                  <g fill="currentColor">
+                    <rect x="0" width="2" height="26"/><rect x="3" width="1" height="26"/><rect x="5" width="3" height="26"/><rect x="9" width="1" height="26"/><rect x="11" width="2" height="26"/><rect x="15" width="4" height="26"/><rect x="20" width="1" height="26"/><rect x="22" width="2" height="26"/><rect x="26" width="3" height="26"/><rect x="30" width="1" height="26"/><rect x="32" width="2" height="26"/><rect x="36" width="4" height="26"/><rect x="41" width="1" height="26"/><rect x="43" width="3" height="26"/><rect x="47" width="2" height="26"/><rect x="50" width="1" height="26"/><rect x="52" width="4" height="26"/><rect x="57" width="2" height="26"/><rect x="60" width="1" height="26"/><rect x="62" width="3" height="26"/><rect x="66" width="2" height="26"/><rect x="69" width="1" height="26"/><rect x="71" width="3" height="26"/>
+                  </g>
+                </svg>
+                <button class="icon-btn ticket-close" id="ticketCloseBtn" aria-label="Cerrar ticket"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="ticket-meta">
+                <span id="ticketMetaLeft">Caja 03, turno 12</span>
+                <span id="ticketMetaRight">Ana Martínez</span>
+              </div>
+
+              <button class="ticket-customer" id="ticketCustomerBtn">
+                <span class="customer-icon"><svg aria-hidden="true"><use href="#i-user"/></svg></span>
+                <span class="ticket-customer-text">
+                  <span class="ticket-customer-label">Cliente</span>
+                  <span class="ticket-customer-name" id="ticketCustomerName">Público en general</span>
+                  <span class="ticket-customer-meta" id="ticketCustomerMeta">Sin RFC</span>
+                </span>
+                <svg class="chev" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+
+              <div class="ticket-lines" id="ticketLines"></div>
+              <div class="ticket-empty" id="ticketEmpty" hidden>
+                <svg aria-hidden="true"><use href="#i-bike"/></svg>
+                <p>El ticket está vacío</p>
+                <span>Escanea un código o toca un producto.</span>
+              </div>
+
+              <div class="ticket-foot">
+                <div class="summary-row"><span>Subtotal</span><strong id="ticketSubtotal">$1,238.79</strong></div>
+                <div class="summary-row"><span>IVA 16% incluido</span><strong id="ticketTax">$198.21</strong></div>
+                <div class="summary-total">
+                  <div>
+                    <span class="total-label">Total</span>
+                    <div class="total-tax">Precios con IVA incluido</div>
+                  </div>
+                  <strong class="total-amount" id="ticketTotal">$1,437.00</strong>
+                </div>
+                <button class="pay-btn" id="payBtn">
+                  <span>Cobrar</span>
+                  <span class="key">F2</span>
+                </button>
+                <div class="pay-secondary">
+                  <button class="btn" id="layawayBtn"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Apartado</button>
+                  <button class="btn" id="creditBtn"><svg aria-hidden="true"><use href="#i-card"/></svg>Crédito</button>
+                  <button class="btn" id="pendingSaleBtn"><svg aria-hidden="true"><use href="#i-clock"/></svg>Pendiente<span class="key-inline">F3</span></button>
+                  <button class="btn" id="newSaleBtn"><svg aria-hidden="true"><use href="#i-plus"/></svg>Nueva venta<span class="key-inline">F4</span></button>
+                </div>
+                <p class="ticket-note">Precios con IVA incluido. Ticket térmico de 80 mm.<br>El ticket no sustituye al CFDI.</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-turno">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md" id="shiftTitle">Turno 12</h2>
+            <p class="lede" id="shiftSub">Caja 03, Sucursal Centro. Abierto hoy a las 08:02.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-outline" id="corteXBtn"><svg aria-hidden="true"><use href="#i-receipt"/></svg>Corte X</button>
+            <button class="btn btn-primary" id="closeShiftBtn">Cerrar turno</button>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <span class="tag ok"><span class="mini-dot"></span>Turno abierto</span>
+          <span id="draftCount">0 tickets en borrador</span>
+          <button class="btn btn-outline btn-sm pending-strip-btn" id="shiftPendingTag" type="button" hidden>
+            <svg aria-hidden="true"><use href="#i-clock"/></svg>
+            <span>Ventas pendientes</span>
+            <b class="pending-strip-count">0</b>
+          </button>
+          <span class="strip-right"><svg aria-hidden="true"><use href="#i-check-circle"/></svg><span id="stripSync">Todo sincronizado</span></span>
+        </div>
+
+        <div class="stat-band">
+          <div class="stat"><span class="stat-label">Ventas del turno</span><strong class="stat-value" id="statShiftSales">$11,370.00</strong><span class="stat-meta" id="statShiftTickets">23 tickets</span></div>
+          <div class="stat"><span class="stat-label">Ticket promedio</span><strong class="stat-value" id="statShiftAvg">$494.35</strong><span class="stat-meta">Contado y tarjeta</span></div>
+          <div class="stat"><span class="stat-label">Cobrado en efectivo</span><strong class="stat-value" id="statCashSales">$6,930.00</strong><span class="stat-meta">Incluye fondo de caja</span></div>
+          <div class="stat"><span class="stat-label">Otros cobros</span><strong class="stat-value" id="statOtherSales">$4,440.00</strong><span class="stat-meta" id="statOtherMeta">Tarjeta y transferencia</span></div>
+        </div>
+
+        <div class="shift-grid">
+          <section class="panel count-panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Arqueo ciego</h3>
+                <p class="panel-sub">Captura las piezas contadas. El importe esperado permanece oculto.</p>
+              </div>
+              <label class="switch-label">
+                <span>Vista de gerente</span>
+                <span class="switch">
+                  <input type="checkbox" id="managerToggle">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+            </div>
+            <div class="table-scroll">
+              <table class="count-table">
+                <thead><tr><th>Denominación</th><th class="num">Piezas</th><th class="num">Importe</th></tr></thead>
+                <tbody id="countTableBody"></tbody>
+              </table>
+            </div>
+            <div class="count-foot">
+              <div class="count-figure"><span>Contado</span><strong id="countedTotal">$6,430.00</strong></div>
+              <div class="count-figure"><span>Esperado</span><strong id="expectedTotal" class="masked">•••••</strong></div>
+              <div class="count-figure"><span>Diferencia</span><strong id="differenceTotal" class="masked">•••••</strong></div>
+              <button class="link-btn" id="clearCountBtn">Borrar conteo</button>
+            </div>
+          </section>
+
+          <div class="shift-side">
+            <section class="panel">
+              <div class="panel-head">
+                <div><h3 class="panel-title">Cobros del turno</h3><p class="panel-sub">Formas de pago registradas</p></div>
+                <strong class="panel-total" id="mixTotal">$11,370.00</strong>
+              </div>
+              <div class="panel-body">
+                <div class="mix-row"><span class="mix-label">Efectivo</span><div class="mix-track"><span id="mixCashBar" style="width:61%"></span></div><strong id="mixCash">$6,930.00</strong></div>
+                <div class="mix-row"><span class="mix-label">Tarjeta</span><div class="mix-track"><span id="mixCardBar" class="alt" style="width:28%"></span></div><strong id="mixCard">$3,240.00</strong></div>
+                <div class="mix-row"><span class="mix-label">Transferencia</span><div class="mix-track"><span id="mixTransferBar" class="quiet" style="width:11%"></span></div><strong id="mixTransfer">$1,200.00</strong></div>
+                <div class="mix-row" id="mixCreditRow" hidden><span class="mix-label">Crédito</span><div class="mix-track"><span id="mixCreditBar" class="credit" style="width:0%"></span></div><strong id="mixCredit">$0.00</strong></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head"><div><h3 class="panel-title">Movimientos de caja</h3><p class="panel-sub">Autorizados durante el turno</p></div></div>
+              <ul class="movement-list">
+                <li><span class="movement-icon in"><svg aria-hidden="true"><use href="#i-plus"/></svg></span><div><strong>Fondo de caja</strong><span>08:02, Ana Martínez</span></div><b>+$1,500.00</b></li>
+                <li><span class="movement-icon out"><svg aria-hidden="true"><use href="#i-minus"/></svg></span><div><strong>Retiro a bóveda</strong><span>11:12, autorizó G. Salas</span></div><b>−$2,000.00</b></li>
+                <li><span class="movement-icon in"><svg aria-hidden="true"><use href="#i-cash"/></svg></span><div><strong>Cobros en efectivo</strong><span id="movementSalesMeta">23 ventas del turno</span></div><b id="movementSalesAmount">+$6,930.00</b></li>
+                <li id="shiftRefundMovement" hidden><span class="movement-icon out"><svg aria-hidden="true"><use href="#i-refresh"/></svg></span><div><strong>Devoluciones en efectivo</strong><span id="movementRefundMeta">0 devoluciones</span></div><b id="movementRefundAmount">−$0.00</b></li>
+              </ul>
+            </section>
+
+            <div class="callout">
+              <svg aria-hidden="true"><use href="#i-info"/></svg>
+              <p>El corte X es informativo y no cierra el turno. El cierre Z bloquea la caja hasta abrir un turno nuevo.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-inventario">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md">Inventario</h2>
+            <p class="lede">Existencias, pedidos y guías de traslado de <span id="invCompany">Bicicletas del Centro</span>. Cada movimiento conserva su rastro documental.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-outline" id="exportInventoryBtn"><svg aria-hidden="true"><use href="#i-download"/></svg>Exportar</button>
+            <button class="btn btn-primary" id="newTransferBtn"><svg aria-hidden="true"><use href="#i-plus"/></svg>Nuevo pedido</button>
+          </div>
+        </div>
+
+        <div class="subtabs" id="inventoryTabs" role="tablist" aria-label="Vista de inventario">
+          <button class="subtab is-active" data-inventory-tab="stock" role="tab" aria-selected="true">Existencias</button>
+          <button class="subtab" data-inventory-tab="transfers" role="tab" aria-selected="false">Pedidos y traslados<span class="subtab-count" id="transferTabCount">0</span></button>
+        </div>
+
+        <div class="inventory-pane" id="inventoryStockPane">
+        <div class="warehouse-bar" role="tablist" aria-label="Almacenes" id="warehouseBar">
+          <button class="warehouse-tab is-active" data-warehouse="principal" role="tab"><span id="whPrincipalName">Centro</span><small id="whPrincipalCount">1,248 pzas</small></button>
+          <button class="warehouse-tab" data-warehouse="alterno" role="tab"><span id="whAlternoName">Norte</span><small id="whAlternoCount">684 pzas</small></button>
+          <button class="warehouse-tab" data-warehouse="transito" role="tab"><span>En tránsito</span><small>96 pzas</small></button>
+        </div>
+
+        <div class="stat-band">
+          <div class="stat"><span class="stat-label">Existencias</span><strong class="stat-value" id="invUnits">1,248</strong><span class="stat-meta">piezas en el almacén</span></div>
+          <div class="stat"><span class="stat-label">Bajo mínimo</span><strong class="stat-value" id="invLow">7</strong><span class="stat-meta">productos por resurtir</span></div>
+          <div class="stat"><span class="stat-label">Valor al costo</span><strong class="stat-value" id="invValue">$1,284,900.00</strong><span class="stat-meta">costo promedio ponderado</span></div>
+          <div class="stat"><span class="stat-label">Último conteo</span><strong class="stat-value">18 oct</strong><span class="stat-meta">conteo ciego autorizado</span></div>
+        </div>
+
+        <div class="inventory-layout">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h3 class="panel-title" id="invTableTitle">Almacén Centro</h3><p class="panel-sub">Stock, mínimo y costo por producto</p></div>
+              <label class="check-label"><input type="checkbox" id="lowOnlyToggle">Solo bajo mínimo</label>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table inventory-table">
+                <thead><tr><th>Producto</th><th>SKU</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">Costo</th><th>Estado</th></tr></thead>
+                <tbody id="inventoryBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="inventory-side">
+            <section class="panel">
+              <div class="panel-head"><div><h3 class="panel-title">Actividad de traslados</h3><p class="panel-sub">Pedidos, surtidos y recepciones</p></div><button class="link-btn" id="viewAllTransfersBtn">Ver todos</button></div>
+              <div class="transfer-list" id="transferList"></div>
+            </section>
+            <div class="callout">
+              <svg aria-hidden="true"><use href="#i-alert"/></svg>
+              <p>El stock negativo está bloqueado en esta sucursal. Un ajuste requiere motivo y autorización de gerente.</p>
+            </div>
+          </div>
+        </div>
+        </div>
+
+        <div class="inventory-pane" id="inventoryTransferPane" hidden>
+          <div class="stat-band">
+            <div class="stat"><span class="stat-label">Pedidos abiertos</span><strong class="stat-value" id="transferOpenCount">0</strong><span class="stat-meta" id="transferOpenMeta">sin pedidos activos</span></div>
+            <div class="stat"><span class="stat-label">Por surtir</span><strong class="stat-value" id="transferToShipPieces">0</strong><span class="stat-meta" id="transferToShipMeta">0 pedidos esperando guía</span></div>
+            <div class="stat"><span class="stat-label">Pendiente de recibir</span><strong class="stat-value" id="transferPendingPieces">0</strong><span class="stat-meta" id="transferPendingMeta">0 recepciones abiertas</span></div>
+            <div class="stat"><span class="stat-label">Recibidas</span><strong class="stat-value" id="transferCompletedCount">0</strong><span class="stat-meta" id="transferCompletedMeta">documentos cerrados</span></div>
+          </div>
+
+          <section class="panel transfer-docs-panel">
+            <div class="panel-head transfer-docs-head">
+              <div><h3 class="panel-title">Pedidos y guías</h3><p class="panel-sub" id="transferBranchSub">Del pedido a la recepción, sin recapturar partidas</p></div>
+              <div class="transfer-tools">
+                <div class="payment-filter" id="transferFilter" role="group" aria-label="Filtrar traslados">
+                  <button type="button" class="is-active" data-transfer-filter="all">Todos</button>
+                  <button type="button" data-transfer-filter="solicitud">Por surtir</button>
+                  <button type="button" data-transfer-filter="en_transito">En tránsito</button>
+                  <button type="button" data-transfer-filter="recepcion_parcial">Parcial</button>
+                  <button type="button" data-transfer-filter="recibida">Recibidas</button>
+                </div>
+                <label class="search-field payment-search">
+                  <svg aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="transferSearch" type="search" placeholder="Folio, bodega o producto" autocomplete="off" aria-label="Buscar pedidos y guías">
+                </label>
+              </div>
+            </div>
+            <div class="transfer-docs-meta">
+              <span id="transferDocsSummary">0 documentos</span>
+              <span><svg aria-hidden="true"><use href="#i-info"/></svg>La guía hereda las partidas del pedido; la recepción hereda las de la guía.</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table transfer-table">
+                <thead><tr><th>Documento</th><th>Ruta</th><th class="num">Partidas</th><th class="num">Piezas</th><th>Estado</th><th>Actualizado</th><th></th></tr></thead>
+                <tbody id="transferTableBody"></tbody>
+              </table>
+            </div>
+            <div class="transfer-empty" id="transferEmpty" hidden>
+              <span class="transfer-empty-icon"><svg aria-hidden="true"><use href="#i-transfer"/></svg></span>
+              <strong>Sin documentos en este filtro</strong>
+              <span>Cambia el estado o crea un pedido nuevo para comenzar.</span>
+            </div>
+          </section>
+
+          <div class="callout transfer-callout">
+            <svg aria-hidden="true"><use href="#i-info"/></svg>
+            <p>El pedido es la única captura de artículos. La guía de traslado y la guía de recepción son copias del documento anterior. Si llega menos mercancía, se registra solo lo recibido y la diferencia queda pendiente en la misma guía.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-devoluciones">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md">Devoluciones</h2>
+            <p class="lede">Busca el ticket de <span id="returnCompany">Bicicletas del Centro</span>, elige las piezas y autoriza el reembolso.</p>
+          </div>
+          <div class="page-actions">
+            <span class="tag warn"><svg aria-hidden="true"><use href="#i-lock"/></svg>Requiere autorización de gerente</span>
+          </div>
+        </div>
+
+        <div class="return-layout">
+          <section class="panel return-panel">
+            <div class="panel-head">
+              <div><h3 class="panel-title">Ticket original</h3><p class="panel-sub">Búsqueda por folio de esta empresa y sucursal</p></div>
+              <span class="tag" id="returnHistoryTag">3 ventas recientes</span>
+            </div>
+            <div class="panel-body">
+              <div class="return-search-row">
+                <label class="search-field">
+                  <svg aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="returnSearch" type="search" placeholder="Folio del ticket, ej. T-001283" autocomplete="off" aria-label="Buscar ticket para devolución">
+                </label>
+                <button class="btn btn-primary" id="returnSearchBtn">Buscar ticket</button>
+              </div>
+              <div class="return-not-found" id="returnNotFound" hidden>
+                <svg aria-hidden="true"><use href="#i-alert"/></svg>
+                <p>No se encontró un ticket con ese folio en la sucursal activa.</p>
+              </div>
+              <div class="return-sale" id="returnSaleDetail" hidden></div>
+              <div class="return-recent">
+                <p class="return-section-label">Ventas recientes</p>
+                <div class="return-recent-list" id="returnRecentList"></div>
+              </div>
+            </div>
+          </section>
+
+          <aside class="return-side">
+            <section class="panel">
+              <div class="panel-head"><div><h3 class="panel-title">Datos de la devolución</h3><p class="panel-sub">Cantidades, motivo y resolución</p></div></div>
+              <div class="panel-body">
+                <div class="return-empty" id="returnEmpty">
+                  <svg aria-hidden="true"><use href="#i-refresh"/></svg>
+                  <strong>Selecciona un ticket</strong>
+                  <span>Elige una venta reciente o busca por folio para comenzar.</span>
+                </div>
+                <div id="returnForm" hidden>
+                  <div class="return-selection-row"><span>Piezas a devolver</span><strong id="returnPieces">0</strong></div>
+                  <label class="field"><span>Motivo</span>
+                    <select class="text-input" id="returnReason">
+                      <option value="defectuoso">Producto defectuoso</option>
+                      <option value="incorrecto">Talla o modelo incorrecto</option>
+                      <option value="cambio">Cliente cambió de opinión</option>
+                      <option value="incompleto">Pedido incompleto</option>
+                      <option value="otro">Otro motivo</option>
+                    </select>
+                  </label>
+                  <div class="return-resolution-block">
+                    <span class="return-section-label">Resolución</span>
+                    <div class="return-resolution" id="returnResolution" role="group" aria-label="Tipo de resolución">
+                      <button type="button" class="is-active" data-return-resolution="refund">Reembolso</button>
+                      <button type="button" data-return-resolution="exchange">Cambio de mercancía</button>
+                    </div>
+                  </div>
+                  <div id="exchangeSection" hidden>
+                    <div class="exchange-head">
+                      <span>Mercancía de cambio</span>
+                      <span class="tag" id="exchangeCount">0 piezas</span>
+                    </div>
+                    <label class="search-field exchange-search">
+                      <svg aria-hidden="true"><use href="#i-search"/></svg>
+                      <input id="exchangeSearch" type="search" placeholder="Buscar producto para el cambio" autocomplete="off" aria-label="Buscar mercancía de cambio">
+                    </label>
+                    <div class="exchange-products" id="exchangeProducts"></div>
+                    <div class="exchange-lines" id="exchangeLines"></div>
+                    <div class="exchange-totals">
+                      <div><span>Valor devuelto</span><strong id="returnValue">$0.00</strong></div>
+                      <div><span>Valor del cambio</span><strong id="exchangeValue">$0.00</strong></div>
+                    </div>
+                    <p class="exchange-note">La mercancía de cambio descuenta inventario. Si el cambio es más barato se devuelve la diferencia; si es más caro, el cliente la paga.</p>
+                  </div>
+                  <label class="field" id="returnRefundField"><span id="returnRefundLabel">Forma de reembolso</span>
+                    <select class="text-input" id="returnRefund">
+                      <option value="cash">Efectivo</option>
+                      <option value="card">Tarjeta</option>
+                      <option value="transfer">Transferencia</option>
+                    </select>
+                  </label>
+                  <div class="return-toggle-row">
+                    <label class="switch-label">
+                      <span>Reintegrar pieza devuelta al inventario</span>
+                      <span class="switch"><input type="checkbox" id="returnRestock" checked><span class="switch-track" aria-hidden="true"></span></span>
+                    </label>
+                  </div>
+                  <div class="return-invoice-note" id="returnInvoiceNote" hidden>
+                    <svg aria-hidden="true"><use href="#i-invoice"/></svg>
+                    <span id="returnInvoiceText">Ticket facturado: se generará una nota de crédito por el importe devuelto.</span>
+                  </div>
+                  <div class="return-total-row"><span id="returnTotalLabel">Total a reembolsar</span><strong id="returnTotal">$0.00</strong></div>
+                  <button class="btn btn-primary btn-block" id="registerReturn" disabled>Registrar devolución</button>
+                  <p class="inline-note"><svg aria-hidden="true"><use href="#i-lock"/></svg><span id="returnQueueNote">La devolución queda en cola de sincronización y requiere el PIN de gerente.</span></p>
+                </div>
+              </div>
+            </section>
+
+            <div class="return-success" id="returnSuccess" hidden>
+              <span class="return-success-icon"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+              <div><strong id="returnSuccessTitle">Devolución DV-0001 registrada</strong><span id="returnSuccessText"></span></div>
+            </div>
+
+            <div class="callout">
+              <svg aria-hidden="true"><use href="#i-info"/></svg>
+              <p>Se permiten devoluciones parciales. Si el ticket está facturado, el CFDI se cancela o se sustituye con nota de crédito.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-pagos">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md">Pagos y cobranza</h2>
+            <p class="lede">Abonos y liquidaciones de apartados y ventas a crédito de <span id="paymentCompany">Bicicletas del Centro</span>. Cada cobro se refleja en la caja del turno.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary btn-sm" id="newPaymentBtn"><svg aria-hidden="true"><use href="#i-cash"/></svg>Registrar pago</button>
+            <span class="tag"><svg aria-hidden="true"><use href="#i-shield"/></svg>Operación con trazabilidad</span>
+          </div>
+        </div>
+
+        <div class="stat-band">
+          <div class="stat"><span class="stat-label">Saldo por cobrar</span><strong class="stat-value" id="paymentOutstanding">$0.00</strong><span class="stat-meta" id="paymentOutstandingMeta">0 cuentas activas</span></div>
+          <div class="stat"><span class="stat-label">Apartados</span><strong class="stat-value" id="paymentLayawayBalance">$0.00</strong><span class="stat-meta" id="paymentLayawayMeta">0 activos</span></div>
+          <div class="stat"><span class="stat-label">Crédito</span><strong class="stat-value" id="paymentCreditBalance">$0.00</strong><span class="stat-meta" id="paymentCreditMeta">0 ventas abiertas</span></div>
+          <div class="stat"><span class="stat-label">Cobrado hoy</span><strong class="stat-value" id="paymentCollected">$0.00</strong><span class="stat-meta" id="paymentCollectedMeta">0 pagos registrados</span></div>
+        </div>
+
+        <div class="payment-layout">
+          <section class="panel payment-main">
+            <div class="panel-head payment-head">
+              <div><h3 class="panel-title">Cuentas por cobrar</h3><p class="panel-sub">Apartados y crédito de la empresa activa</p></div>
+              <div class="payment-tools">
+                <div class="payment-filter" id="paymentFilter" role="group" aria-label="Filtrar cuentas por cobrar">
+                  <button type="button" class="is-active" data-payment-filter="all">Todas</button>
+                  <button type="button" data-payment-filter="layaway">Apartados</button>
+                  <button type="button" data-payment-filter="credit">Crédito</button>
+                </div>
+                <label class="search-field payment-search">
+                  <svg aria-hidden="true"><use href="#i-search"/></svg>
+                  <input id="paymentSearch" type="search" placeholder="Cliente o folio" autocomplete="off" aria-label="Buscar cuenta por cobrar">
+                </label>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="payment-list" id="paymentList"></div>
+            </div>
+          </section>
+
+          <aside class="payment-side">
+            <section class="panel">
+              <div class="panel-head"><div><h3 class="panel-title">Últimos pagos</h3><p class="panel-sub">Abonos y liquidaciones registrados</p></div></div>
+              <div class="panel-body">
+                <div class="payment-recent" id="paymentRecent"></div>
+              </div>
+            </section>
+            <div class="callout">
+              <svg aria-hidden="true"><use href="#i-info"/></svg>
+              <p>Un pago descuenta el saldo, repone el crédito disponible del cliente cuando aplica y suma a la caja del turno según la forma de cobro.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-reportes">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md">Reportes</h2>
+            <p class="lede">Operación de <span id="reportCompany">Bicicletas del Centro</span>, <span id="reportBranch">Matriz Centro</span>. Zona horaria America/Mexico_City.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-outline" id="rangeBtn"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Últimos 14 días</button>
+            <button class="btn btn-primary" id="exportReportBtn"><svg aria-hidden="true"><use href="#i-download"/></svg>Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="stat-band">
+          <div class="stat"><span class="stat-label">Venta del día</span><strong class="stat-value" id="reportDaySales">$18,940.00</strong><span class="stat-meta positive">+8.4% contra ayer</span></div>
+          <div class="stat"><span class="stat-label">Tickets</span><strong class="stat-value" id="reportTickets">37</strong><span class="stat-meta">9 cancelados no incluidos</span></div>
+          <div class="stat"><span class="stat-label">Ticket promedio</span><strong class="stat-value" id="reportAvg">$511.89</strong><span class="stat-meta">por venta cerrada</span></div>
+          <div class="stat"><span class="stat-label">IVA trasladado</span><strong class="stat-value" id="reportTax">$2,611.72</strong><span class="stat-meta">16% incluido en el precio</span></div>
+        </div>
+
+        <div class="report-grid">
+          <section class="panel chart-panel">
+            <div class="panel-head">
+              <div><h3 class="panel-title">Ventas por día</h3><p class="panel-sub">14 días recientes, sucursal activa</p></div>
+              <span class="chart-legend"><span class="legend-bar"></span>Hoy<br><span class="legend-line"></span><span id="avgLegend">Promedio</span></span>
+            </div>
+            <div class="chart-wrap">
+              <svg id="salesChart" viewBox="0 0 760 260" role="img" aria-label="Gráfica de ventas de los últimos 14 días"></svg>
+            </div>
+          </section>
+
+          <div class="report-side">
+            <section class="panel">
+              <div class="panel-head"><div><h3 class="panel-title">Formas de pago</h3><p class="panel-sub">Participación del día</p></div></div>
+              <div class="panel-body">
+                <div class="stacked-bar" id="reportMixBar"></div>
+                <div class="mix-list" id="reportMixRows"></div>
+              </div>
+            </section>
+            <div class="callout locked">
+              <svg aria-hidden="true"><use href="#i-lock"/></svg>
+              <p>La vista consolidada del grupo requiere rol de administrador o auditor de grupo.</p>
+              <button class="link-btn" id="consolidatedBtn">Solicitar acceso</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="report-lower">
+          <section class="panel">
+            <div class="panel-head"><div><h3 class="panel-title">Más vendidos</h3><p class="panel-sub">Por unidades y venta del día</p></div></div>
+            <ol class="rank-list" id="topProducts"></ol>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><h3 class="panel-title">Por resurtir</h3><p class="panel-sub">Productos en o bajo el mínimo</p></div><button class="link-btn" data-view="inventario">Ver inventario</button></div>
+            <ul class="alert-list" id="reportAlerts"></ul>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="view-facturacion">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md">Facturación</h2>
+            <p class="lede">CFDI 4.0 con CSD y PAC de <span id="invoiceCompany">Bicicletas del Centro</span>. El timbrado requiere conexión.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" id="globalInvoiceBtn"><svg aria-hidden="true"><use href="#i-invoice"/></svg>Factura global</button>
+          </div>
+        </div>
+
+        <div class="fiscal-strip">
+          <div class="fiscal-item"><svg aria-hidden="true"><use href="#i-shield"/></svg><div><span>CSD vigente</span><strong>Vence 12 mar 2027</strong></div></div>
+          <div class="fiscal-item"><svg aria-hidden="true"><use href="#i-wifi"/></svg><div><span>PAC en línea</span><strong>Sin incidencias</strong></div></div>
+          <div class="fiscal-item"><svg aria-hidden="true"><use href="#i-invoice"/></svg><div><span id="fiscalSeriesLabel">Serie A</span><strong id="fiscalSeriesNext">Siguiente folio 482</strong></div></div>
+          <div class="fiscal-item"><svg aria-hidden="true"><use href="#i-clock"/></svg><div><span>Corte global</span><strong>20:00, hora local</strong></div></div>
+        </div>
+
+        <div class="invoice-layout">
+          <section class="panel">
+            <div class="panel-head">
+              <div><h3 class="panel-title">Tickets de hoy</h3><p class="panel-sub">Solo tickets de esta empresa y sucursal</p></div>
+              <span class="tag" id="invoiceEligibleTag">14 elegibles para global</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table invoice-table">
+                <thead><tr><th>Folio</th><th>Hora</th><th>Cliente</th><th class="num">Total</th><th>Estado</th><th></th></tr></thead>
+                <tbody id="invoiceBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="invoice-side">
+            <section class="panel global-card">
+              <div class="panel-head"><div><h3 class="panel-title">Factura global del día</h3><p class="panel-sub">Público en general</p></div></div>
+              <div class="panel-body">
+                <div class="global-amount" id="globalAmount">$6,240.00</div>
+                <dl class="detail-list">
+                  <div><dt>RFC receptor</dt><dd>XAXX010101000</dd></div>
+                  <div><dt>Razón social</dt><dd>PUBLICO EN GENERAL</dd></div>
+                  <div><dt>Uso CFDI</dt><dd>S01</dd></div>
+                  <div><dt>Régimen receptor</dt><dd>616</dd></div>
+                  <div><dt>Periodicidad</dt><dd>01 Diario</dd></div>
+                  <div><dt>Tickets</dt><dd id="globalCardTickets">14</dd></div>
+                </dl>
+                <p class="inline-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Requiere autorización de administrador.</p>
+                <button class="btn btn-primary btn-block" id="globalInvoiceCardBtn">Revisar y emitir</button>
+              </div>
+            </section>
+            <div class="callout">
+              <svg aria-hidden="true"><use href="#i-info"/></svg>
+              <p>Los tickets facturados individualmente y los cancelados quedan fuera de la global. El XML y el PDF se guardan por empresa.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-intercompany">
+        <div class="page-head">
+          <div>
+            <h2 class="display-md">Intercompany</h2>
+            <p class="lede">Operaciones entre RFC distintos del grupo. Se facturan con CFDI y se eliminan en la consolidación.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" id="newIntercompanyBtn"><svg aria-hidden="true"><use href="#i-plus"/></svg>Nueva operación</button>
+          </div>
+        </div>
+
+        <div class="intercompany-banner">
+          <svg aria-hidden="true"><use href="#i-swap"/></svg>
+          <div><strong>Bicicletas del Centro vende a Refacciones La Rueda</strong><span>No es una transferencia interna. Genera CFDI, inventario en tránsito y CxC/CxP entre empresas.</span></div>
+          <span class="tag tag-group">Vista de grupo</span>
+        </div>
+
+        <div class="operation-card">
+          <div class="operation-main">
+            <div class="operation-head">
+              <div>
+                <p class="operation-id">IC-0008</p>
+                <h3>Bicicletas del Centro <svg class="swap-inline" aria-hidden="true"><use href="#i-swap"/></svg> Refacciones La Rueda</h3>
+                <p class="operation-sub">Origen Almacén Centro, destino Almacén Norte, 24 líneas</p>
+              </div>
+              <div class="operation-total"><span>Total</span><strong>$84,320.00</strong></div>
+            </div>
+            <div class="flow" id="operationFlow">
+              <div class="flow-step done"><span class="flow-dot"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><strong>Autorizada</strong><span>Ana Martínez, 09:14</span></div></div>
+              <div class="flow-step done"><span class="flow-dot"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><strong>CFDI emitido</strong><span>UUID 9F4C2A81, Carta Porte incluida</span></div></div>
+              <div class="flow-step current"><span class="flow-dot"></span><div><strong>En tránsito</strong><span>18 de 24 piezas surtidas</span></div></div>
+              <div class="flow-step"><span class="flow-dot"></span><div><strong>Recepción</strong><span>Recepción parcial permitida</span></div></div>
+              <div class="flow-step"><span class="flow-dot"></span><div><strong>Cierre</strong><span>Pago por tesorería, no por caja</span></div></div>
+            </div>
+            <div class="operation-actions">
+              <button class="btn btn-outline" id="viewCfdiBtn"><svg aria-hidden="true"><use href="#i-invoice"/></svg>Ver CFDI</button>
+              <button class="btn btn-primary" id="receiveBtn">Recibir mercancía</button>
+            </div>
+          </div>
+          <aside class="operation-side">
+            <div class="op-detail"><span>Mapeo de productos</span><strong>24 de 24</strong></div>
+            <div class="progress-track"><span style="width:100%"></span></div>
+            <div class="op-detail"><span>Cuentas por cobrar</span><strong>$84,320.00</strong></div>
+            <div class="op-detail"><span>Condición de pago</span><strong>Crédito 30 días</strong></div>
+            <div class="op-detail"><span>Inventario en tránsito</span><strong id="opTransit">18 piezas</strong></div>
+            <div class="op-detail"><span>Moneda</span><strong>MXN</strong></div>
+            <button class="link-btn" id="mappingBtn">Revisar mapeo de productos</button>
+          </aside>
+        </div>
+
+        <section class="panel">
+          <div class="panel-head"><div><h3 class="panel-title">Operaciones recientes</h3><p class="panel-sub">Estados y documentos del grupo</p></div></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Operación</th><th>Vendedora</th><th>Compradora</th><th class="num">Total</th><th>Estado</th><th>Pago</th></tr></thead>
+              <tbody>
+                <tr><td><strong>IC-0007</strong></td><td>Refacciones La Rueda</td><td>Bicicletas del Centro</td><td class="num">$32,150.00</td><td><span class="tag ok">Recibida</span></td><td>Contado</td></tr>
+                <tr><td><strong>IC-0006</strong></td><td>Bicicletas del Centro</td><td>Refacciones La Rueda</td><td class="num">$18,760.00</td><td><span class="tag info">CFDI emitido</span></td><td>Crédito 30 días</td></tr>
+                <tr><td><strong>IC-0005</strong></td><td>Refacciones La Rueda</td><td>Bicicletas del Centro</td><td class="num">$56,400.00</td><td><span class="tag muted">Borrador</span></td><td>Por definir</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="callout intercompany-note">
+          <svg aria-hidden="true"><use href="#i-alert"/></svg>
+          <p>El pago se liquida por tesorería. No se permite pagar una operación intercompany con efectivo de caja. Esta operación no aparece en el corte del turno.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button class="bottom-nav-item is-active" data-view="venta"><svg aria-hidden="true"><use href="#i-receipt"/></svg><span>Venta</span></button>
+      <button class="bottom-nav-item" data-view="turno"><svg aria-hidden="true"><use href="#i-cash"/></svg><span>Turno</span></button>
+      <button class="bottom-nav-item" data-view="inventario"><svg aria-hidden="true"><use href="#i-box"/></svg><span>Inventario</span></button>
+      <button class="bottom-nav-item" data-view="devoluciones"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>Devoluciones</span></button>
+      <button class="bottom-nav-item" data-view="pagos"><svg aria-hidden="true"><use href="#i-cash"/></svg><span>Pagos</span></button>
+      <button class="bottom-nav-item" data-view="reportes"><svg aria-hidden="true"><use href="#i-chart"/></svg><span>Reportes</span></button>
+      <button class="bottom-nav-item" data-view="facturacion"><svg aria-hidden="true"><use href="#i-invoice"/></svg><span>Facturación</span></button>
+    </nav>
+  </div>
+</div>
+
+<button class="ticket-toggle" id="ticketToggle" aria-label="Abrir ticket">
+  <svg aria-hidden="true"><use href="#i-receipt"/></svg>
+  <span>Ticket</span>
+  <span class="ticket-toggle-count" id="ticketToggleCount">4</span>
+  <strong id="ticketToggleTotal">$1,437.00</strong>
+</button>
+<div class="drawer-backdrop" id="ticketBackdrop" hidden></div>
+
+<div class="modal-layer" id="payModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal pay-modal" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+    <div id="payForm">
+      <header class="modal-head">
+        <div><h3 id="payTitle">Cobrar venta</h3><p class="modal-sub" id="paySub">Caja 03, turno 12</p></div>
+        <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+      </header>
+      <div class="pay-amount">
+        <span>Total a cobrar</span>
+        <strong id="payTotal">$1,437.00</strong>
+      </div>
+      <div class="method-tabs" role="tablist" aria-label="Forma de pago">
+        <button class="method is-active" data-method="cash" role="tab" aria-selected="true"><svg aria-hidden="true"><use href="#i-cash"/></svg>Efectivo</button>
+        <button class="method" data-method="card" role="tab" aria-selected="false"><svg aria-hidden="true"><use href="#i-card"/></svg>Tarjeta</button>
+        <button class="method" data-method="transfer" role="tab" aria-selected="false"><svg aria-hidden="true"><use href="#i-bank"/></svg>Transferencia</button>
+        <button class="method" data-method="mixed" role="tab" aria-selected="false"><svg aria-hidden="true"><use href="#i-mix"/></svg>Mixto</button>
+      </div>
+
+      <div class="pay-panel" data-panel="cash">
+        <label class="field"><span>Efectivo recibido</span>
+          <span class="money-input"><span>$</span><input id="cashReceived" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></span>
+        </label>
+        <div class="quick-cash" id="quickCash"></div>
+        <div class="change-row"><span>Cambio</span><strong id="changeDue">$0.00</strong></div>
+        <p class="inline-note"><svg aria-hidden="true"><use href="#i-info"/></svg>El cajón se abre al confirmar el cobro en efectivo.</p>
+      </div>
+
+      <div class="pay-panel" data-panel="card" hidden>
+        <label class="field"><span>Referencia de la terminal</span><input class="text-input" id="cardReference" type="text" placeholder="Folio o autorización" autocomplete="off"></label>
+        <p class="inline-note"><svg aria-hidden="true"><use href="#i-card"/></svg>Terminal externa. Se registra la referencia; no se integra el cobro con tarjeta.</p>
+      </div>
+
+      <div class="pay-panel" data-panel="transfer" hidden>
+        <label class="field"><span>Referencia bancaria</span><input class="text-input" id="transferReference" type="text" placeholder="Clave de rastreo o folio" autocomplete="off"></label>
+        <p class="inline-note"><svg aria-hidden="true"><use href="#i-bank"/></svg>La transferencia debe estar confirmada antes de cerrar la venta.</p>
+      </div>
+
+      <div class="pay-panel" data-panel="mixed" hidden>
+        <div class="field-row">
+          <label class="field"><span>Efectivo</span><span class="money-input"><span>$</span><input id="mixedCash" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></span></label>
+          <label class="field"><span>Tarjeta</span><span class="money-input"><span>$</span><input id="mixedCard" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></span></label>
+        </div>
+        <div class="change-row"><span>Cambio en efectivo</span><strong id="mixedChange">$0.00</strong></div>
+      </div>
+
+      <p class="pay-footnote">Ticket térmico de 80 mm. La factura se emite por separado desde Facturación.</p>
+      <footer class="modal-actions">
+        <button class="btn btn-outline" data-close>Cancelar</button>
+        <button class="btn btn-primary btn-lg" id="confirmPay">Cobrar</button>
+      </footer>
+    </div>
+
+    <div id="paySuccess" hidden>
+      <div class="success-view">
+        <span class="success-mark"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+        <h3 id="successTitle">Venta cobrada</h3>
+        <p class="success-sub" id="successSub">Ticket T-001284 guardado en Caja 03.</p>
+        <strong class="success-amount" id="successAmount">$1,437.00</strong>
+        <div class="success-rows">
+          <div id="successChangeRow"><span>Cambio</span><strong id="successChange">$63.00</strong></div>
+          <div><span>Forma de pago</span><strong id="successMethod">Efectivo</strong></div>
+          <div><span>Impresión</span><strong id="printStatus" class="status-inline"><span class="spinner"></span>Enviando a POS80…</strong></div>
+          <div><span>Sincronización</span><strong id="successSync">En línea</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" id="successNewSaleBtn">Nueva venta</button>
+          <button class="btn btn-primary" id="reprintBtn">Reimprimir ticket</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-layer" id="customerModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="customerTitle">
+    <header class="modal-head">
+      <div><h3 id="customerTitle">Cliente de la venta</h3><p class="modal-sub" id="customerSub">El cliente y su crédito pertenecen a la empresa activa.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div id="customerPicker">
+      <div class="customer-toolbar">
+        <span id="customerPickerNote">Selecciona un cliente existente.</span>
+        <button class="btn btn-outline btn-sm" id="newCustomerBtn"><svg aria-hidden="true"><use href="#i-plus"/></svg>Nuevo cliente</button>
+      </div>
+      <label class="search-field modal-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input id="customerSearch" type="search" placeholder="Buscar por nombre o RFC" autocomplete="off"></label>
+      <div class="customer-list" id="customerList"></div>
+    </div>
+    <div id="customerForm" hidden>
+      <div class="form-grid">
+        <label class="field field-full"><span>Nombre o razón social</span><input class="text-input" id="newCustomerName" type="text" placeholder="Ej. Taller La Cadena" autocomplete="off"></label>
+        <label class="field"><span>RFC</span><input class="text-input" id="newCustomerRfc" type="text" placeholder="Opcional para ticket" autocomplete="off" maxlength="13"></label>
+        <label class="field"><span>Teléfono</span><input class="text-input" id="newCustomerPhone" type="tel" placeholder="55 0000 0000" autocomplete="off"></label>
+        <label class="field field-full"><span>Correo</span><input class="text-input" id="newCustomerEmail" type="email" placeholder="cliente@correo.mx" autocomplete="off"></label>
+        <label class="field field-full"><span>Domicilio fiscal</span><input class="text-input" id="newCustomerAddress" type="text" placeholder="Calle, número, colonia, CP" autocomplete="off"></label>
+      </div>
+      <p class="inline-note"><svg aria-hidden="true"><use href="#i-info"/></svg>El teléfono permite dar seguimiento al apartado. El RFC es necesario para facturar.</p>
+      <footer class="modal-actions">
+        <button class="btn btn-outline" id="cancelCustomerBtn">Volver</button>
+        <button class="btn btn-primary" id="saveCustomerBtn">Guardar cliente</button>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<div class="modal-layer" id="pendingModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal pending-modal" role="dialog" aria-modal="true" aria-labelledby="pendingTitle">
+    <header class="modal-head">
+      <div><h3 id="pendingTitle">Ventas pendientes</h3><p class="modal-sub" id="pendingSub">Tickets guardados de la empresa activa</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="pending-list" id="pendingList"></div>
+    <div class="callout"><svg aria-hidden="true"><use href="#i-info"/></svg><p>Una venta pendiente no reserva inventario. Debe recuperarse o eliminarse antes de cerrar el turno.</p></div>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cerrar</button>
+      <button class="btn btn-primary" id="pendingNewSaleBtn">Nueva venta</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="layawayModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal layaway-modal" role="dialog" aria-modal="true" aria-labelledby="layawayTitle">
+    <div id="layawayForm">
+      <header class="modal-head">
+        <div><h3 id="layawayTitle">Nuevo apartado</h3><p class="modal-sub" id="layawaySub">Caja 03, turno 12</p></div>
+        <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+      </header>
+      <div class="layaway-customer" id="layawayCustomer"></div>
+      <div class="layaway-summary">
+        <div><span>Total del apartado</span><strong id="layawayTotal">$1,437.00</strong></div>
+        <div><span>Anticipo mínimo 20%</span><strong id="layawayDeposit">$287.40</strong></div>
+        <div><span>Saldo a liquidar</span><strong id="layawayBalance">$1,149.60</strong></div>
+      </div>
+      <div class="form-grid layaway-fields">
+        <label class="field"><span>Plazo</span>
+          <select class="text-input" id="layawayTerm">
+            <option value="90">90 días</option>
+            <option value="date">Fecha específica</option>
+          </select>
+        </label>
+        <label class="field" id="layawayDateField" hidden><span>Fecha límite</span><input class="text-input" id="layawayDate" type="date"></label>
+        <label class="field"><span>Forma de pago del anticipo</span>
+          <select class="text-input" id="layawayMethod">
+            <option value="cash">Efectivo</option>
+            <option value="card">Tarjeta</option>
+            <option value="transfer">Transferencia</option>
+          </select>
+        </label>
+        <div class="layaway-due"><span>Vence</span><strong id="layawayDue">22 ene 2027</strong></div>
+      </div>
+      <div class="layaway-lines" id="layawayLines"></div>
+      <div class="callout"><svg aria-hidden="true"><use href="#i-info"/></svg><p>El anticipo se registra en la caja y el inventario queda reservado. El saldo se puede liquidar en pagos parciales sin mora.</p></div>
+      <footer class="modal-actions">
+        <button class="btn btn-outline" data-close>Cancelar</button>
+        <button class="btn btn-primary" id="confirmLayaway">Crear apartado</button>
+      </footer>
+    </div>
+    <div id="layawaySuccess" hidden>
+      <div class="success-view">
+        <span class="success-mark"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+        <h3>Apartado creado</h3>
+        <p class="success-sub" id="layawaySuccessSub">AP-0001 en Caja 03.</p>
+        <strong class="success-amount" id="layawaySuccessAmount">$1,437.00</strong>
+        <div class="success-rows">
+          <div><span>Anticipo recibido</span><strong id="layawaySuccessDeposit">$287.40</strong></div>
+          <div><span>Saldo pendiente</span><strong id="layawaySuccessBalance">$1,149.60</strong></div>
+          <div><span>Fecha límite</span><strong id="layawaySuccessDue">22 ene 2027</strong></div>
+          <div><span>Inventario</span><strong id="layawaySuccessStock">3 piezas reservadas</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" data-close>Cerrar</button>
+          <button class="btn btn-primary" id="layawayNewSaleBtn">Nueva venta</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-layer" id="creditModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal credit-modal" role="dialog" aria-modal="true" aria-labelledby="creditTitle">
+    <header class="modal-head">
+      <div><h3 id="creditTitle">Venta a crédito</h3><p class="modal-sub" id="creditSub">Cargo a la cuenta del cliente</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="credit-customer" id="creditCustomer"></div>
+    <div class="pay-amount"><span>Total a crédito</span><strong id="creditTotal">$1,437.00</strong></div>
+    <div class="credit-metrics">
+      <div><span>Crédito disponible</span><strong id="creditAvailable">$12,400.00</strong></div>
+      <div><span>Saldo después de la venta</span><strong id="creditRemaining">$10,963.00</strong></div>
+      <div><span>Vencimiento</span><strong id="creditDue">22 nov 2026</strong></div>
+    </div>
+    <div class="callout"><svg aria-hidden="true"><use href="#i-info"/></svg><p>La venta se asienta como cuenta por cobrar y no entra a la caja. El CFDI se emite desde Facturación con los datos fiscales del cliente.</p></div>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmCredit">Guardar venta a crédito</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="confirmActionModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmActionTitle">
+    <header class="modal-head">
+      <div><h3 id="confirmActionTitle">Descartar ticket</h3><p class="modal-sub" id="confirmActionMessage">Se perderán los artículos capturados.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmActionOk">Descartar</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="returnAuthModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="returnAuthTitle">
+    <header class="modal-head">
+      <div><h3 id="returnAuthTitle">Autorizar devolución</h3><p class="modal-sub" id="returnAuthSummary">DV-0001, $0.00</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="return-auth-summary">
+      <div>
+        <span>Devolución</span>
+        <strong id="returnAuthReturned">$0.00</strong>
+        <small id="returnAuthPieces">0 piezas</small>
+      </div>
+      <div>
+        <span>Mercancía de cambio</span>
+        <strong id="returnAuthExchange">$0.00</strong>
+        <small id="returnAuthExchangePieces">0 piezas</small>
+      </div>
+      <div>
+        <span id="returnAuthBalanceLabel">Reembolso</span>
+        <strong id="returnAuthAmount">$0.00</strong>
+        <small id="returnAuthSettlement">Efectivo</small>
+      </div>
+    </div>
+    <p class="inline-note return-auth-stock" id="returnAuthInventoryNote"><svg aria-hidden="true"><use href="#i-info"/></svg><span id="returnAuthInventoryText">La pieza devuelta se reintegra al inventario.</span></p>
+    <label class="field"><span>PIN de gerente</span><input class="text-input pin-input" id="returnManagerPin" type="password" inputmode="numeric" placeholder="••••" maxlength="4" autocomplete="off"></label>
+    <p class="inline-note"><svg aria-hidden="true"><use href="#i-lock"/></svg><span id="returnAuthDemoNote">Demo: usa el PIN 1234 para autorizar la operación.</span></p>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmReturnAuth">Registrar devolución</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="paymentModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal payment-modal" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
+    <header class="modal-head">
+      <div><h3 id="paymentModalTitle">Registrar pago</h3><p class="modal-sub" id="paymentModalSub">Aplica un pago a una o varias facturas</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+
+    <div class="form-grid payment-form-top">
+      <div class="field payment-customer-field">
+        <span>Cliente</span>
+        <div class="payment-customer-combobox" id="paymentCustomerCombobox">
+          <div class="payment-customer-search">
+            <svg aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="paymentCustomer" type="search" placeholder="Buscar por nombre, RFC o teléfono" autocomplete="off" role="combobox" aria-label="Buscar cliente del pago" aria-haspopup="listbox" aria-expanded="false" aria-controls="paymentCustomerResults" aria-autocomplete="list">
+            <button type="button" class="payment-customer-clear" id="paymentCustomerClear" hidden aria-label="Quitar cliente"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="payment-customer-results" id="paymentCustomerResults" role="listbox" hidden></div>
+        </div>
+      </div>
+      <label class="field"><span>Forma de pago</span>
+        <select class="text-input" id="paymentMethod">
+          <option value="cash">Efectivo</option>
+          <option value="card">Tarjeta</option>
+          <option value="transfer">Transferencia</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="form-grid payment-card-fields" id="paymentCardFields" hidden>
+      <label class="field"><span>Banco emisor</span>
+        <select class="text-input" id="paymentBank" aria-required="true">
+          <option value="">Selecciona el banco</option>
+          <option value="bbva">BBVA</option>
+          <option value="banamex">Banamex</option>
+          <option value="banorte">Banorte</option>
+          <option value="santander">Santander</option>
+          <option value="hsbc">HSBC</option>
+          <option value="scotiabank">Scotiabank</option>
+          <option value="inbursa">Inbursa</option>
+          <option value="bancoppel">BanCoppel</option>
+          <option value="banregio">Banregio</option>
+          <option value="azteca">Banco Azteca</option>
+          <option value="nu">Nu México</option>
+          <option value="hey">Hey Banco</option>
+          <option value="klar">Klar</option>
+          <option value="otro">Otro banco</option>
+        </select>
+      </label>
+      <label class="field"><span>Referencia de la terminal</span>
+        <input class="text-input" id="paymentCardReference" type="text" maxlength="30" placeholder="Folio o autorización" autocomplete="off" aria-required="true">
+      </label>
+    </div>
+
+    <div class="payment-target">
+      <div class="payment-target-head">
+        <span class="tag info" id="paymentTargetType">Cobranza</span>
+        <strong id="paymentTargetCustomer">Selecciona un cliente</strong>
+        <span id="paymentTargetMeta">Pago multi-factura</span>
+      </div>
+      <div class="payment-target-figures">
+        <div><span>Total</span><strong id="paymentTargetTotal">$0.00</strong></div>
+        <div><span>Abonado</span><strong id="paymentTargetPaid">$0.00</strong></div>
+        <div><span>Saldo</span><strong id="paymentTargetBalance">$0.00</strong></div>
+      </div>
+    </div>
+
+    <label class="field"><span>Monto del pago</span>
+      <span class="money-input"><span>$</span><input id="paymentAmount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></span>
+    </label>
+    <div class="payment-quick" id="paymentQuick"></div>
+    <div class="payment-after"><span>Sin aplicar</span><strong id="paymentAfter">$0.00</strong></div>
+
+    <div class="payment-invoices-head">
+      <div><strong>Facturas a aplicar</strong><span id="paymentInvoiceSummary">Selecciona un cliente para ver sus facturas abiertas.</span></div>
+      <button type="button" class="payment-auto-btn" id="paymentAutoApply">Distribuir pago</button>
+    </div>
+    <div class="payment-invoices" id="paymentInvoiceList"></div>
+
+    <div class="payment-apply-summary">
+      <div><span>Pago recibido</span><strong id="paymentDraftTotal">$0.00</strong></div>
+      <div><span>Aplicado</span><strong id="paymentApplied">$0.00</strong></div>
+      <div><span>Saldo del cliente</span><strong id="paymentClientBalance">$0.00</strong></div>
+    </div>
+
+    <label class="field"><span>Nota (opcional)</span><input class="text-input" id="paymentNote" type="text" maxlength="60" placeholder="Comentario opcional" autocomplete="off"></label>
+    <p class="inline-note"><svg aria-hidden="true"><use href="#i-info"/></svg><span id="paymentModalNote">Selecciona un cliente y aplica el pago a una o varias facturas.</span></p>
+
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmAccountPayment" disabled>Registrar pago</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="paymentDetailModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal payment-receipt-modal" role="dialog" aria-modal="true" aria-labelledby="paymentReceiptTitle">
+    <header class="modal-head">
+      <div><h3 id="paymentReceiptTitle">Pago registrado</h3><p class="modal-sub" id="paymentReceiptSub">Aplicación de pago</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+
+    <div class="payment-receipt-hero">
+      <div>
+        <span class="tag warn" id="paymentReceiptStatus">Por timbrar</span>
+        <strong id="paymentReceiptAmount">$0.00</strong>
+        <span id="paymentReceiptMeta">Efectivo · 0 facturas</span>
+      </div>
+      <div class="payment-receipt-customer">
+        <span>Cliente</span>
+        <strong id="paymentReceiptCustomer">Cliente</strong>
+        <small id="paymentReceiptDate">—</small>
+      </div>
+    </div>
+
+    <div class="payment-receipt-allocs">
+      <div class="payment-receipt-allocs-head"><strong>Aplicación del pago</strong><span id="paymentReceiptCount">0 facturas</span></div>
+      <div id="paymentReceiptAllocations"></div>
+    </div>
+
+    <div class="payment-receipt-stamp">
+      <div><span>CFDI de pago</span><strong id="paymentReceiptUuid">Sin timbrar</strong></div>
+      <p id="paymentReceiptStampNote">El timbrado genera el complemento de pago de las facturas aplicadas.</p>
+    </div>
+
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cerrar</button>
+      <button class="btn btn-primary" id="stampPaymentBtn">Timbrar pago</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="sessionModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal session-modal" role="dialog" aria-modal="true" aria-labelledby="sessionTitle">
+    <header class="modal-head">
+      <div><h3 id="sessionTitle">Sesión activa</h3><p class="modal-sub">Usuario y contexto de esta caja</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="session-card">
+      <span class="avatar session-avatar" id="sessionAvatar">AM</span>
+      <div class="session-identity">
+        <strong id="sessionName">Ana Martínez</strong>
+        <span id="sessionAccount">@admin · Administradora</span>
+      </div>
+      <span class="session-live" id="sessionLive"><span></span><span id="sessionLiveText">En caja</span></span>
+    </div>
+    <div class="session-details">
+      <div><span>Empresa</span><strong id="sessionCompany">Bicicletas del Centro</strong></div>
+      <div><span>Sucursal</span><strong id="sessionBranch">Sucursal Centro</strong></div>
+      <div><span>Caja y turno</span><strong id="sessionShift">Caja 03 · Turno 12</strong></div>
+      <div><span>Acceso</span><strong id="sessionAccess">Administración</strong></div>
+    </div>
+    <p class="inline-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Al cerrar sesión se descarta el ticket en curso. Las ventas pendientes y la caja permanecen en el equipo.</p>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" id="sessionCancelBtn" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="logoutBtn"><svg aria-hidden="true"><use href="#i-lock"/></svg>Cerrar sesión</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="companyModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="companyTitle">
+    <header class="modal-head">
+      <div><h3 id="companyTitle">Cambiar empresa</h3><p class="modal-sub">La empresa activa define catálogo, folios, caja e inventario.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div id="companyList" class="company-list"></div>
+    <div id="companyConfirm" class="company-confirm" hidden>
+      <div class="callout"><svg aria-hidden="true"><use href="#i-alert"/></svg><p>Para cambiar a <strong id="companyTargetName"></strong> se cierra el turno actual, se sincroniza la cola y se solicita reautenticación.</p></div>
+      <ul class="check-list">
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>Cerrar el turno y generar corte Z</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>Sincronizar operaciones pendientes</li>
+        <li><svg aria-hidden="true"><use href="#i-check"/></svg>Cargar catálogos y folios de la otra empresa</li>
+      </ul>
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="companyCancelBtn">Cancelar</button>
+        <button class="btn btn-primary" id="confirmCompanyBtn">Cerrar turno y cambiar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-layer" id="closeShiftModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="closeShiftTitle">
+    <header class="modal-head">
+      <div><h3 id="closeShiftTitle">Cerrar turno</h3><p class="modal-sub" id="closeShiftSub">Corte Z de Caja 03. El cierre no se puede deshacer.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="close-summary">
+      <div><span>Ventas del turno</span><strong id="closeSales">$11,370.00</strong></div>
+      <div><span>Contado en caja</span><strong id="closeCounted">$6,430.00</strong></div>
+      <div><span>Diferencia</span><strong id="closeDiff">$0.00</strong></div>
+    </div>
+    <div class="callout" id="closeWarning" hidden><svg aria-hidden="true"><use href="#i-alert"/></svg><p id="closeWarningText">Hay una diferencia en caja. Se requiere autorización de gerente.</p></div>
+    <label class="field"><span>PIN de gerente</span><input class="text-input pin-input" id="managerPin" type="password" inputmode="numeric" placeholder="••••" maxlength="4" autocomplete="off"></label>
+    <p class="inline-note"><svg aria-hidden="true"><use href="#i-lock"/></svg>Demo: usa el PIN 1234 para autorizar el cierre.</p>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmCloseShift">Generar corte Z</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="invoiceModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="invoiceTitle">
+    <header class="modal-head">
+      <div><h3 id="invoiceTitle">Facturar ticket</h3><p class="modal-sub" id="invoiceSub">T-001281, $1,204.50</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="form-grid">
+      <label class="field"><span>RFC</span><input class="text-input" id="invoiceRfc" type="text" placeholder="XAXX010101000" autocomplete="off"></label>
+      <label class="field"><span>Razón social</span><input class="text-input" id="invoiceName" type="text" placeholder="Nombre o razón social" autocomplete="off"></label>
+      <label class="field"><span>Uso de CFDI</span><select class="text-input" id="invoiceUse"><option>G03 Gastos en general</option><option>G01 Adquisición de mercancías</option><option>S01 Sin efectos fiscales</option></select></label>
+      <label class="field"><span>Régimen fiscal</span><select class="text-input" id="invoiceRegime"><option>601 General de Ley Personas Morales</option><option>612 Personas Físicas con Actividades Empresariales</option><option>616 Sin obligaciones fiscales</option></select></label>
+      <label class="field field-full"><span>Correo para enviar XML y PDF</span><input class="text-input" id="invoiceEmail" type="email" placeholder="facturas@cliente.mx" autocomplete="off"></label>
+    </div>
+    <div class="callout" id="invoiceOfflineNote" hidden><svg aria-hidden="true"><use href="#i-wifi-off"/></svg><p>Sin conexión no se puede timbrar. La solicitud se puede guardar y reintentar al reconectar.</p></div>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmInvoice">Timbrar factura</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="globalInvoiceModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="globalTitle">
+    <header class="modal-head">
+      <div><h3 id="globalTitle">Factura global del día</h3><p class="modal-sub" id="globalModalSub">Bicicletas del Centro, Sucursal Centro</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="global-review">
+      <div class="global-review-total"><span>Total de la global</span><strong id="globalModalAmount">$6,240.00</strong></div>
+      <dl class="detail-list">
+        <div><dt>RFC receptor</dt><dd>XAXX010101000</dd></div>
+        <div><dt>Receptor</dt><dd>PUBLICO EN GENERAL</dd></div>
+        <div><dt>Uso CFDI</dt><dd>S01</dd></div>
+        <div><dt>Régimen</dt><dd>616</dd></div>
+        <div><dt>Periodicidad</dt><dd>01 Diario</dd></div>
+        <div><dt>Tickets incluidos</dt><dd id="globalModalTickets">14 de 14 elegibles</dd></div>
+        <div><dt>Serie y folio</dt><dd id="globalModalFolio">A-00482</dd></div>
+      </dl>
+    </div>
+    <div class="callout"><svg aria-hidden="true"><use href="#i-info"/></svg><p>Cada ticket se agrega como concepto con su folio. Los tickets facturados y cancelados quedan excluidos.</p></div>
+    <div class="callout" id="globalOfflineNote" hidden><svg aria-hidden="true"><use href="#i-wifi-off"/></svg><p>No hay conexión con el PAC. La factura global no puede timbrarse offline.</p></div>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmGlobalInvoice"><svg aria-hidden="true"><use href="#i-lock"/></svg>Emitir con autorización</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="receiveModal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="receiveTitle">
+    <header class="modal-head">
+      <div><h3 id="receiveTitle">Recibir mercancía</h3><p class="modal-sub">IC-0008, Refacciones La Rueda, Almacén Norte</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="receive-summary">
+      <div><span>Piezas en tránsito</span><strong>18</strong></div>
+      <div><span>Recibidas</span><strong>18</strong></div>
+      <div><span>Rechazo</span><strong id="receiveRejected">0</strong></div>
+    </div>
+    <p class="receive-note">La recepción incrementa el inventario de la empresa compradora y actualiza las cuentas por pagar. Se permite rechazo parcial.</p>
+    <footer class="modal-actions">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmReceive">Confirmar recepción</button>
+    </footer>
+  </div>
+</div>
+
+<div class="modal-layer" id="corteXLayer" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <aside class="side-panel" role="dialog" aria-modal="true" aria-labelledby="xTitle">
+    <header class="side-head">
+      <div><h3 id="xTitle">Corte X</h3><p class="modal-sub">Informativo, no cierra el turno</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="side-body">
+      <div class="receipt-preview">
+        <div class="receipt-center">
+          <strong id="xCompany">Bicicletas del Centro</strong>
+          <span id="xRfc">RFC BDC850214KJ3</span>
+          <span id="xBranchRegister">Sucursal Centro, Caja 03</span>
+          <span id="xCashier">Turno 12, Ana Martínez</span>
+          <span id="xDate">23 oct 2026, 12:41</span>
+        </div>
+        <div class="receipt-rule"></div>
+        <div class="receipt-row"><span>Corte X</span><b id="xCutNumber">#12</b></div>
+        <div class="receipt-row"><span>Ventas del turno</span><b id="xSales">$11,370.00</b></div>
+        <div class="receipt-row"><span>Tickets</span><b id="xTickets">23</b></div>
+        <div class="receipt-row"><span>Efectivo</span><b id="xCash">$6,930.00</b></div>
+        <div class="receipt-row"><span>Tarjeta</span><b id="xCard">$3,240.00</b></div>
+        <div class="receipt-row"><span>Transferencia</span><b id="xTransfer">$1,200.00</b></div>
+        <div class="receipt-row" id="xCreditRow" hidden><span>Crédito</span><b id="xCredit">$0.00</b></div>
+        <div class="receipt-rule"></div>
+        <div class="receipt-row total"><span>Total cobrado</span><b id="xTotal">$11,370.00</b></div>
+        <div class="receipt-row"><span>Efectivo esperado</span><b id="xExpected">$6,430.00</b></div>
+        <div class="receipt-rule dashed"></div>
+        <p class="receipt-note">Corte informativo. El turno continúa abierto.<br>Impreso en POS80, 80 mm, 48 columnas.</p>
+      </div>
+    </div>
+    <footer class="side-foot">
+      <button class="btn btn-outline" data-close>Cerrar</button>
+      <button class="btn btn-primary" id="printCorteX"><svg aria-hidden="true"><use href="#i-printer"/></svg>Imprimir corte</button>
+    </footer>
+  </aside>
+</div>
+
+<div class="modal-layer" id="transferLayer" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <aside class="side-panel side-panel-wide" role="dialog" aria-modal="true" aria-labelledby="transferTitle">
+    <header class="side-head">
+      <div><h3 id="transferTitle">Nuevo pedido de mercancía</h3><p class="modal-sub">Una sola captura para pedido, guía de traslado y recepción.</p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <form class="side-body" id="transferForm">
+      <div class="request-route">
+        <div><span>Solicita</span><strong id="requestFromWarehouse">Bodega Centro · Matriz</strong></div>
+        <svg aria-hidden="true"><use href="#i-transfer"/></svg>
+        <div><span>Surte</span><select class="text-input" id="requestSupplier"></select></div>
+      </div>
+
+      <div class="request-builder">
+        <div class="request-builder-head"><span>Partidas del pedido</span><span id="requestLinesMeta">0 líneas</span></div>
+        <div class="request-add-row">
+          <div class="request-product-field">
+            <label class="field" for="requestProductSearch"><span>Código o producto</span>
+              <span class="product-lookup">
+                <svg aria-hidden="true"><use href="#i-search"/></svg>
+                <input class="text-input" id="requestProductSearch" type="search" placeholder="Escanea o escribe código / nombre" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-controls="requestProductResults" aria-expanded="false">
+              </span>
+            </label>
+          </div>
+          <label class="field request-qty-field"><span>Cantidad</span><input class="text-input" id="requestQty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+          <button class="btn btn-outline request-add-btn" id="addRequestLine" type="button"><svg aria-hidden="true"><use href="#i-plus"/></svg>Agregar</button>
+          <div class="product-results" id="requestProductResults" role="listbox" aria-label="Productos encontrados" hidden></div>
+        </div>
+        <div class="request-lines" id="requestLines"></div>
+      </div>
+
+      <label class="field"><span>Nota para la bodega surtidora</span><textarea class="text-input" id="requestNote" rows="2" placeholder="Opcional: prioridad, empaque o indicaciones de entrega"></textarea></label>
+      <div class="flow flow-compact">
+        <div class="flow-step current"><span class="flow-dot"></span><div><strong>Pedido</strong><span>Captura única de partidas</span></div></div>
+        <div class="flow-step"><span class="flow-dot"></span><div><strong>Guía de traslado</strong><span>Copia del pedido</span></div></div>
+        <div class="flow-step"><span class="flow-dot"></span><div><strong>Recepción</strong><span>Copia de la guía</span></div></div>
+        <div class="flow-step"><span class="flow-dot"></span><div><strong>Cierre</strong><span>Sin diferencias</span></div></div>
+      </div>
+      <p class="inline-note"><svg aria-hidden="true"><use href="#i-info"/></svg>La bodega surtidora no puede enviar más de lo que tiene disponible. La recepción puede ser parcial.</p>
+    </form>
+    <footer class="side-foot side-foot-split">
+      <span class="side-foot-meta" id="requestFooterMeta">0 líneas · 0 piezas</span>
+      <div>
+        <button class="btn btn-outline" data-close>Cancelar</button>
+        <button class="btn btn-primary" id="confirmTransfer">Crear pedido</button>
+      </div>
+    </footer>
+  </aside>
+</div>
+
+<div class="modal-layer" id="transferDetailLayer" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <aside class="side-panel side-panel-wide" role="dialog" aria-modal="true" aria-labelledby="transferDetailTitle">
+    <header class="side-head">
+      <div><p class="side-kicker" id="transferDetailKicker">Pedido de mercancía</p><h3 id="transferDetailTitle">PED-0000</h3><p class="modal-sub" id="transferDetailSub"></p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="side-body" id="transferDetailBody"></div>
+    <footer class="side-foot transfer-detail-foot">
+      <button class="btn btn-outline" id="printTransferBtn"><svg aria-hidden="true"><use href="#i-printer"/></svg>Imprimir</button>
+      <div>
+        <button class="btn btn-outline" data-close>Cerrar</button>
+        <button class="btn btn-primary" id="fulfillTransferBtn" hidden>Surtir pedido</button>
+        <button class="btn btn-primary" id="receiveTransferBtn" hidden>Registrar recepción</button>
+      </div>
+    </footer>
+  </aside>
+</div>
+
+<div class="modal-layer" id="fulfillLayer" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <aside class="side-panel side-panel-wide" role="dialog" aria-modal="true" aria-labelledby="fulfillTitle">
+    <header class="side-head">
+      <div><p class="side-kicker">Surtido de pedido</p><h3 id="fulfillTitle">Generar guía de traslado</h3><p class="modal-sub" id="fulfillSub"></p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="side-body" id="fulfillBody"></div>
+    <footer class="side-foot">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmFulfillTransfer">Generar guía de traslado</button>
+    </footer>
+  </aside>
+</div>
+
+<div class="modal-layer" id="receptionLayer" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <aside class="side-panel side-panel-wide" role="dialog" aria-modal="true" aria-labelledby="receptionTitle">
+    <header class="side-head">
+      <div><p class="side-kicker">Guía de recepción</p><h3 id="receptionTitle">Revisar mercancía recibida</h3><p class="modal-sub" id="receptionSub"></p></div>
+      <button class="icon-btn" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="side-body">
+      <div class="reception-summary" id="receptionSummary"></div>
+      <div class="reception-lines" id="receptionLines"></div>
+      <label class="field"><span>Observaciones de la recepción</span><textarea class="text-input" id="receptionNote" rows="2" placeholder="Ej. Faltaron 2 cajas, empaque dañado o entrega completa"></textarea></label>
+      <div class="reception-total">
+        <div><span>Recibiendo ahora</span><strong id="receptionNowTotal">0 piezas</strong></div>
+        <div><span>Quedará pendiente</span><strong id="receptionAfterPending">0 piezas</strong></div>
+      </div>
+      <p class="inline-note"><svg aria-hidden="true"><use href="#i-info"/></svg>Registra solo lo que llegó físicamente. Lo que no llegue permanece pendiente en la guía de traslado y no aumenta el inventario.</p>
+    </div>
+    <footer class="side-foot">
+      <button class="btn btn-outline" data-close>Cancelar</button>
+      <button class="btn btn-primary" id="confirmReceptionGuide">Registrar recepción</button>
+    </footer>
+  </aside>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
