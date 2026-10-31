@@ -1,0 +1,54 @@
+import Dexie, { type Table } from 'dexie';
+import type {
+  Company, Customer, InvoiceDoc, Layaway, Payment, PendingSale, ProductRecord, ReturnDoc, Sale, Shift, TransferDoc
+} from './types';
+
+export interface OutboxRow {
+  id: string;
+  idempotencyKey: string;
+  type: 'sale' | 'return' | 'payment' | 'cash';
+  companyId: string;
+  payload: unknown;
+  status: 'pending' | 'rejected' | 'done';
+  createdAt: string;
+  rejection?: { code: string; message: string; action: string };
+}
+
+type Key = [string, string];
+
+export class PosDb extends Dexie {
+  companies!: Table<Company, string>;
+  products!: Table<ProductRecord, Key>;
+  customers!: Table<Customer, Key>;
+  sales!: Table<Sale, Key>;
+  shifts!: Table<Shift, string>;
+  transfers!: Table<TransferDoc, Key>;
+  payments!: Table<Payment, Key>;
+  returns!: Table<ReturnDoc, Key>;
+  layaways!: Table<Layaway, Key>;
+  pendingSales!: Table<PendingSale, Key>;
+  invoices!: Table<InvoiceDoc, Key>;
+  folios!: Table<{ key: string; next: number }, string>;
+  outbox!: Table<OutboxRow, string>;
+
+  constructor(name = 'rodada-pos') {
+    super(name);
+    this.version(1).stores({
+      companies: 'id',
+      products: '[companyId+id], companyId, [companyId+sku]',
+      customers: '[companyId+id], companyId',
+      sales: '[companyId+id], companyId, [companyId+branch]',
+      shifts: 'key, companyId',
+      transfers: '[companyId+id], companyId',
+      payments: '[companyId+id], companyId, [companyId+branch]',
+      returns: '[companyId+id], companyId, [companyId+branch]',
+      layaways: '[companyId+id], companyId, [companyId+branch]',
+      pendingSales: '[companyId+id], companyId, [companyId+branch]',
+      invoices: '[companyId+id], companyId, [companyId+branch]',
+      folios: 'key',
+      outbox: 'id, idempotencyKey, status'
+    });
+  }
+}
+
+export const db = new PosDb();
