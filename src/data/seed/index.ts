@@ -1,5 +1,6 @@
 import { db } from '../db';
 import type { SeedData } from '../types';
+import { clearProductIndex } from '../repositories/product.repo';
 import { bdcSeed } from './bdc';
 import { rlrSeed } from './rlr';
 
@@ -28,5 +29,6 @@ export async function seedIfEmpty(): Promise<void> {
 
 export async function resetAndSeed(): Promise<void> {
   await Promise.all(db.tables.map((t) => t.clear()));
+  clearProductIndex();
   await seedIfEmpty();
 }

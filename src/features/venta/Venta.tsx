@@ -1,0 +1,62 @@
+import { useCallback, useEffect, useState } from 'react';
+import { repos } from '../../data/repositories';
+import { useCart } from '../../stores/cart';
+import { useToast } from '../../stores/ui';
+import { Catalog } from './Catalog';
+import { CustomerModal } from './CustomerModal';
+import { PendingModal } from './PendingModal';
+import { TicketRail, type TicketActions } from './TicketRail';
+import { useSaleContext } from './useSaleContext';
+
+export function Venta() {
+  const ctx = useSaleContext();
+  const show = useToast((s) => s.show);
+  const { lines, park, clear } = useCart();
+  const [modal, setModal] = useState<'customer' | 'pending' | null>(null);
+  const [folioKey, setFolioKey] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  const refreshPending = useCallback(async () => {
+    setPendingCount((await repos.pendingSale.listByBranch(ctx.companyId, ctx.branchKey)).length);
+  }, [ctx.companyId, ctx.branchKey]);
+  useEffect(() => { void refreshPending(); }, [refreshPending]);
+
+  const parkSale = useCallback(async () => {
+    const id = await park(ctx.companyId, ctx.branchKey);
+    if (id) { show(`Venta guardada como ${id}. Puedes recuperarla desde Ventas pendientes.`); void refreshPending(); }
+    else show('No hay artículos que guardar.', 'warn');
+  }, [park, ctx.companyId, ctx.branchKey, show, refreshPending]);
+
+  const newSale = useCallback(() => { clear(); setFolioKey((k) => k + 1); }, [clear]);
+
+  const actions: TicketActions = {
+    onPay: () => show('El cobro se habilita en la siguiente etapa.', 'warn'),
+    onLayaway: () => show('Los apartados se habilitan en Pagos y cobranza.', 'warn'),
+    onCredit: () => show('La venta a crédito se habilita en Pagos y cobranza.', 'warn'),
+    onPark: parkSale,
+    onNewSale: newSale,
+    onCustomer: () => setModal('customer'),
+    onPending: () => setModal('pending')
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).tagName === 'INPUT';
+      if (e.key === '/' && !typing) { e.preventDefault(); setFolioKey((k) => k + 0); document.getElementById('productSearch')?.focus(); }
+      if (e.key === 'F2') { e.preventDefault(); if (lines.length) actions.onPay(); }
+      if (e.key === 'F3') { e.preventDefault(); void parkSale(); }
+      if (e.key === 'F4') { e.preventDefault(); newSale(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
+
+  return (
+    <div className="sale-layout">
+      <Catalog focusSignal={folioKey} />
+      <TicketRail actions={actions} folioKey={folioKey} pendingCount={pendingCount} />
+      <CustomerModal open={modal === 'customer'} onClose={() => setModal(null)} />
+      <PendingModal open={modal === 'pending'} onClose={() => setModal(null)} onChanged={() => { void refreshPending(); setFolioKey((k) => k + 1); }} onNewSale={newSale} />
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { Venta } from '../features/venta/Venta';
 import type { ViewKey } from '../stores/ui';
 
 function Pending({ name }: { name: string }) {
@@ -8,7 +9,7 @@ function Pending({ name }: { name: string }) {
 const stub = (name: string) => () => <Pending name={name} />;
 
 export const VIEWS: Record<ViewKey, ComponentType> = {
-  venta: stub('Venta'),
+  venta: Venta,
   turno: stub('Turno y caja'),
   inventario: stub('Inventario'),
   devoluciones: stub('Devoluciones'),

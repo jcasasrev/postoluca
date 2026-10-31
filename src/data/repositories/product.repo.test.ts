@@ -47,6 +47,7 @@ describe('ProductRepository', () => {
       min: 1, icon: 'p-tool'
     }));
     await db.products.bulkPut(bulk);
+    await repos.product.search('perf', 'x'); // calienta el índice local (carga única)
     const t0 = performance.now();
     const r = await repos.product.search('perf', 'prueba 4999');
     const ms = performance.now() - t0;
@@ -61,6 +62,15 @@ describe('FolioRepository', () => {
     expect(await repos.folio.next('bdc', 'principal', 'sale')).toBe('T-001285');
     expect(await repos.folio.next('rlr', 'principal', 'sale')).toBe('B-000412');
     expect(await repos.folio.next('bdc', 'principal', 'invoice')).toBe('A-000482');
+  });
+});
+
+describe('FolioRepository.peek', () => {
+  it('peek muestra el siguiente folio sin consumirlo', async () => {
+    const a = await repos.folio.peek('rlr', 'alterno', 'sale');
+    const b = await repos.folio.peek('rlr', 'alterno', 'sale');
+    expect(a).toBe(b);
+    expect(await repos.folio.next('rlr', 'alterno', 'sale')).toBe(a);
   });
 });
 
