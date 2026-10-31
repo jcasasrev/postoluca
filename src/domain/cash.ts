@@ -12,3 +12,15 @@ export function countTotal(counts: number[]): number {
 export function cashDifference(counted: number, expected: number): number {
   return counted - expected;
 }
+
+export interface CashFlow {
+  opening: number;
+  cashSales: number;
+  withdrawals: number;
+  deposits?: number;
+  cashRefunds: number;
+}
+
+export function expectedCash(s: CashFlow): number {
+  return s.opening + s.cashSales + (s.deposits ?? 0) - s.withdrawals - s.cashRefunds;
+}

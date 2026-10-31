@@ -14,3 +14,11 @@ describe('cash', () => {
     expect(cashDifference(643000, 650000)).toBe(-7000);
   });
 });
+
+import { expectedCash } from './cash';
+
+describe('expectedCash', () => {
+  it('fondo + efectivo cobrado + ingresos - retiros - devoluciones en efectivo', () => {
+    expect(expectedCash({ opening: 150000, cashSales: 693000, withdrawals: 200000, deposits: 5000, cashRefunds: 1000 })).toBe(647000);
+  });
+});

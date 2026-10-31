@@ -39,7 +39,9 @@ export interface Sale {
 export interface Shift {
   key: string; companyId: string; branch: BranchKey; open: boolean; number: number; openedAt: string;
   tickets: number; salesTotal: number; cashSales: number; cardSales: number; transferSales: number;
-  creditSales: number; cashRefunds: number; opening: number; withdrawals: number; counts: number[];
+  creditSales: number; cashRefunds: number; opening: number; withdrawals: number; deposits?: number; counts: number[];
+  movements?: ShiftMovement[]; closedAt?: string;
+  cut?: { counted: number; expected: number; difference: number; authorizedBy?: string };
 }
 
 export interface TransferDoc extends Transfer { companyId: string }
@@ -84,4 +86,8 @@ export interface SeedData {
   payments: Payment[];
   layaways: Layaway[];
   folios: Array<{ key: string; next: number }>;
+}
+
+export interface ShiftMovement {
+  id: string; kind: 'in' | 'out'; amount: number; reason: string; authorizedBy: string; at: string;
 }
