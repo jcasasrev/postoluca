@@ -1,21 +1,27 @@
 import { db } from '../db';
 import type { BranchKey } from '../types';
 
-export type FolioType = 'sale' | 'invoice' | 'return';
+export type FolioType = 'sale' | 'invoice' | 'return' | 'layaway' | 'payment';
 
 export interface FolioRepository {
   next(companyId: string, branch: BranchKey, type: FolioType): Promise<string>;
   peek(companyId: string, branch: BranchKey, type: FolioType): Promise<string>;
 }
 
+const COMPANY_WIDE: FolioType[] = ['return', 'layaway', 'payment'];
+const SERIES: Record<'return' | 'layaway' | 'payment', string> = { return: 'DV', layaway: 'AP', payment: 'PG' };
+
 async function format(companyId: string, branch: BranchKey, type: FolioType, consume: boolean): Promise<string> {
   const company = await db.companies.get(companyId);
   if (!company) throw new Error(`Empresa desconocida: ${companyId}`);
-  const key = `${companyId}:${branch}:${type}`;
+  // Devoluciones, apartados y pagos se numeran por empresa: sus ids son únicos por [empresa+id].
+  const scope = COMPANY_WIDE.includes(type) ? 'all' : branch;
+  const key = `${companyId}:${scope}:${type}`;
   const row = (await db.folios.get(key)) ?? { key, next: 1 };
   if (consume) await db.folios.put({ key, next: row.next + 1 });
-  const serie = type === 'sale' ? company.serie : type === 'invoice' ? company.invoiceSerie : 'DV';
-  return `${serie}-${String(row.next).padStart(type === 'return' ? 4 : 6, '0')}`;
+  const serie = type === 'sale' ? company.serie : type === 'invoice' ? company.invoiceSerie : SERIES[type];
+  const pad = type === 'sale' || type === 'invoice' ? 6 : 4;
+  return `${serie}-${String(row.next).padStart(pad, '0')}`;
 }
 
 /** Simula la asignación de folios del sistema actual (AGENTS.md §5.2). */

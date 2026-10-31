@@ -162,6 +162,7 @@ export const bdcSeed: SeedData = {
   ],
   folios: [
     { key: `${C}:principal:sale`, next: 1284 }, { key: `${C}:alterno:sale`, next: 801 },
-    { key: `${C}:principal:invoice`, next: 482 }, { key: `${C}:alterno:invoice`, next: 482 }
+    { key: `${C}:principal:invoice`, next: 482 }, { key: `${C}:alterno:invoice`, next: 482 },
+    { key: `${C}:all:layaway`, next: 3 }, { key: `${C}:all:payment`, next: 3 }
   ]
 };

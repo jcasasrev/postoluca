@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { Devoluciones } from '../features/devoluciones/Devoluciones';
+import { Pagos } from '../features/pagos/Pagos';
 import { Turno } from '../features/turno/Turno';
 import { Venta } from '../features/venta/Venta';
 import type { ViewKey } from '../stores/ui';
@@ -15,7 +16,7 @@ export const VIEWS: Record<ViewKey, ComponentType> = {
   turno: Turno,
   inventario: stub('Inventario'),
   devoluciones: Devoluciones,
-  pagos: stub('Pagos y cobranza'),
+  pagos: Pagos,
   reportes: stub('Reportes'),
   facturacion: stub('Facturación'),
   intercompany: stub('Intercompany')
