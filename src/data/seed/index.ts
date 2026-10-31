@@ -4,6 +4,7 @@ import { clearProductIndex } from '../repositories/product.repo';
 import { bdcSeed } from './bdc';
 import { rlrSeed } from './rlr';
 import { IC_FOLIO, IC_SEED } from './intercompany';
+import { PROMOTIONS } from './promotions';
 
 export const SEEDS: SeedData[] = [bdcSeed, rlrSeed];
 
@@ -11,7 +12,7 @@ export async function seedIfEmpty(): Promise<void> {
   if ((await db.companies.count()) > 0) return;
   await db.transaction(
     'rw',
-    [db.companies, db.products, db.customers, db.sales, db.shifts, db.transfers, db.payments, db.layaways, db.folios, db.intercompany],
+    [db.companies, db.products, db.customers, db.sales, db.shifts, db.transfers, db.payments, db.layaways, db.folios, db.intercompany, db.promotions],
     async () => {
       for (const s of SEEDS) {
         await db.companies.put(s.company);
@@ -25,6 +26,7 @@ export async function seedIfEmpty(): Promise<void> {
         await db.folios.bulkPut(s.folios);
       }
       await db.intercompany.bulkPut(IC_SEED);
+      await db.promotions.bulkPut(PROMOTIONS);
       await db.folios.put(IC_FOLIO);
     }
   );

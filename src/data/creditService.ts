@@ -1,10 +1,11 @@
-import { cartTotal } from '../domain/cart';
 import { allocatePayment } from '../domain/allocation';
 import { canSellOnCredit } from '../domain/credit';
 import { minLayawayDeposit } from '../domain/layaway';
+import { allocateDiscount } from '../domain/promotions';
 import type { TenderMethod } from '../domain/payment';
 import type { CartLine } from '../domain/types';
 import { enqueue } from './outbox';
+import { priceCart } from './pricing';
 import { repos } from './repositories';
 import type { BranchKey, Customer, Layaway, PayMethod, Payment, Sale, Shift } from './types';
 
@@ -94,7 +95,9 @@ export async function sellOnCredit(input: SellOnCreditInput): Promise<SellOnCred
   if (customer.blocked && !input.authorizedUnlock) return { ok: false, reason: 'blocked' };
   const overdue = await isOverdue(companyId, customer.id);
   if (overdue && !input.authorizedUnlock) return { ok: false, reason: 'overdue' };
-  const total = cartTotal(lines);
+  const priced = await priceCart(companyId, lines);
+  const total = priced.total;
+  const shares = allocateDiscount(lines, priced.discount);
   const check = canSellOnCredit({ limit: customer.creditLimit, balance: customer.balance, overdue: false, blocked: false }, total);
   if (!check.ok && !input.authorizedExcess) return { ok: false, reason: 'limit' };
   const problem = await stockProblem(input, lines, input.allowNoStock);
@@ -105,8 +108,8 @@ export async function sellOnCredit(input: SellOnCreditInput): Promise<SellOnCred
   const sale: Sale = {
     id: folio, companyId, branch, createdAt: new Date().toISOString(), customerId: customer.id, customerName: customer.name,
     rfc: customer.rfc, total, method: 'credit', methodLabel: customer.terms, status: 'Pendiente', shiftNumber: shift.number,
-    lines: lines.map((l, i) => ({ productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '', qty: l.qty, price: l.unitPrice, returned: 0 })),
-    creditPaid: 0, creditBalance: total, creditDue: addDays(termDays(customer.terms))
+    lines: lines.map((l, i) => ({ productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '', qty: l.qty, price: Math.round((l.qty * l.unitPrice - shares[i]) / l.qty), returned: 0 })),
+    discount: priced.discount || undefined, creditPaid: 0, creditBalance: total, creditDue: addDays(termDays(customer.terms))
   };
   await repos.sale.save(sale);
   const updated = { ...customer, balance: customer.balance + total };
@@ -150,7 +153,9 @@ export async function createLayaway(input: CreateLayawayInput): Promise<CreateLa
   if (!shift?.open) return { ok: false, reason: 'shift_closed' };
   const problem = await stockProblem(input, lines);
   if (problem) return { ok: false, reason: 'stock', ...problem };
-  const total = cartTotal(lines);
+  const priced = await priceCart(companyId, lines);
+  const total = priced.total;
+  const shares = allocateDiscount(lines, priced.discount);
   const minimum = minLayawayDeposit(total);
   if (input.deposit < minimum) return { ok: false, reason: 'deposit', minimum };
   if (input.deposit > total) return { ok: false, reason: 'exceeds' };
@@ -160,7 +165,7 @@ export async function createLayaway(input: CreateLayawayInput): Promise<CreateLa
     id: await repos.folio.next(companyId, branch, 'layaway'), companyId, branch, customerId: customer.id, customerName: customer.name,
     total, deposit: input.deposit, balance: total - input.deposit, method: input.method, methodLabel: METHOD_LABEL[input.method],
     dueDate: input.dueDate ?? addDays(input.termDays ?? 90), createdAt: new Date().toISOString(), status: 'Activo',
-    lines: lines.map((l, i) => ({ productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '', qty: l.qty, price: l.unitPrice }))
+    lines: lines.map((l, i) => ({ productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '', qty: l.qty, price: Math.round((l.qty * l.unitPrice - shares[i]) / l.qty) }))
   };
   await repos.layaway.save(layaway);
   for (const l of lines) {

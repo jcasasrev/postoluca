@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useState } from 'react';
+import { db, type OutboxRow } from '../data/db';
+import { retry } from '../data/outbox';
+import { clearProductIndex } from '../data/repositories/product.repo';
+import { useCompany } from '../stores/company';
+import { useConnection } from '../stores/connection';
+import { useToast, useUi } from '../stores/ui';
+import { Icon } from '../ui/Icon';
+import { SidePanel } from '../ui/SidePanel';
+import { syncNow } from './sync';
+
+const TYPE: Record<OutboxRow['type'], string> = { sale: 'Venta', return: 'Devolución', payment: 'Pago', cash: 'Caja' };
+const STATUS = { pending: { label: 'En cola', cls: 'warn' }, rejected: { label: 'Rechazada', cls: 'danger' }, done: { label: 'Enviada', cls: 'ok' } } as const;
+const timeFmt = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+export function OutboxPanel() {
+  const open = useUi((s) => s.outboxOpen);
+  const setOpen = useUi((s) => s.setOutboxOpen);
+  const companyId = useCompany((s) => s.companyId);
+  const { online, pending } = useConnection();
+  const show = useToast((s) => s.show);
+  const [rows, setRows] = useState<OutboxRow[]>([]);
+
+  const load = useCallback(async () => {
+    const all = await db.outbox.where('companyId').equals(companyId).toArray().catch(async () => (await db.outbox.toArray()).filter((r) => r.companyId === companyId));
+    setRows(all.filter((r) => r.status !== 'done').sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+  }, [companyId]);
+  useEffect(() => { if (open) void load(); }, [open, load, pending]);
+
+  const fixAndRetry = async (row: OutboxRow) => {
+    if (row.rejection?.code === 'STOCK') clearProductIndex(); // refresca existencias en caché antes de reintentar
+    await retry(row.id);
+    await load();
+    show(`${TYPE[row.type]} devuelta a la cola para reintentar.`);
+  };
+
+  return (
+    <SidePanel
+      open={open} onClose={() => setOpen(false)} title="Sincronización" sub={online ? 'En línea' : 'Sin conexión: las operaciones se guardan en este equipo'}
+      footer={<>
+        <button className="btn btn-outline" onClick={() => setOpen(false)}>Cerrar</button>
+        <button className="btn btn-primary" id="syncPanelBtn" disabled={!online || rows.length === 0} onClick={async () => { await syncNow(); await load(); }}>Sincronizar ahora</button>
+      </>}
+    >
+      <div className="stat-band">
+        <div className="stat"><span className="stat-label">En cola</span><strong className="stat-value" id="outboxPending">{rows.filter((r) => r.status === 'pending').length}</strong></div>
+        <div className="stat"><span className="stat-label">Rechazadas</span><strong className="stat-value" id="outboxRejected">{rows.filter((r) => r.status === 'rejected').length}</strong></div>
+      </div>
+      <div className="transfer-list" id="outboxList">
+        {rows.map((r) => (
+          <div key={r.id} className="pending-item" data-outbox={r.id}>
+            <div className="pending-item-top"><strong>{TYPE[r.type]}</strong><span className={'tag ' + STATUS[r.status as 'pending' | 'rejected'].cls}>{STATUS[r.status as 'pending' | 'rejected'].label}</span></div>
+            <div className="pending-item-main"><span>{((r.payload as { saleId?: string; returnId?: string })?.saleId ?? (r.payload as { returnId?: string })?.returnId) ?? r.idempotencyKey.slice(0, 18)}</span><span>{timeFmt.format(new Date(r.createdAt))}</span></div>
+            {r.status === 'rejected' && r.rejection && (
+              <>
+                <div className="callout" role="alert"><Icon name="i-alert" /><p><strong>{r.rejection.message}</strong><br />{r.rejection.action}</p></div>
+                <div className="pending-item-foot"><span>La operación se conserva hasta resolverla.</span>
+                  <button className="pending-recover" onClick={() => fixAndRetry(r)}>{r.rejection.code === 'STOCK' ? 'Refrescar y reintentar' : 'Reintentar'}</button></div>
+              </>
+            )}
+          </div>
+        ))}
+        {rows.length === 0 && <div className="pending-empty">Todo está sincronizado. No hay operaciones pendientes.</div>}
+      </div>
+    </SidePanel>
+  );
+}

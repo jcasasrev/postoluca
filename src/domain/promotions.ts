@@ -46,3 +46,16 @@ export function applyPromotions(lines: CartLine[], promos: Promotion[], now: Dat
   }
   return { lines, discount: best?.discount ?? 0, applied: best ? [best.id] : [] };
 }
+
+/** Reparte un descuento entre las partidas proporcional a su importe; la última absorbe el redondeo. */
+export function allocateDiscount(lines: CartLine[], discount: number): number[] {
+  const gross = cartTotal(lines);
+  if (!gross || discount <= 0) return lines.map(() => 0);
+  let left = discount;
+  return lines.map((l, i) => {
+    if (i === lines.length - 1) return left;
+    const share = Math.round((discount * l.qty * l.unitPrice) / gross);
+    left -= share;
+    return share;
+  });
+}

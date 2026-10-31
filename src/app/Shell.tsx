@@ -5,8 +5,10 @@ import { useShift } from '../stores/shift';
 import { useToast, useUi } from '../stores/ui';
 import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
+import { OutboxPanel } from './OutboxPanel';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
+import { useAutoSync } from './useAutoSync';
 import { VIEWS } from './views';
 
 function CompanyModal({ open, onClose }: { open: boolean; onClose(): void }) {
@@ -81,6 +83,7 @@ function SessionModal({ open, onClose }: { open: boolean; onClose(): void }) {
 export function Shell() {
   const view = useUi((s) => s.view);
   const [modal, setModal] = useState<'company' | 'session' | null>(null);
+  useAutoSync();
   const Current = VIEWS[view];
   return (
     <div className="app" id="app">
@@ -95,6 +98,7 @@ export function Shell() {
       </div>
       <CompanyModal open={modal === 'company'} onClose={() => setModal(null)} />
       <SessionModal open={modal === 'session'} onClose={() => setModal(null)} />
+      <OutboxPanel />
     </div>
   );
 }

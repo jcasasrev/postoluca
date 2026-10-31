@@ -2,6 +2,7 @@ import type { Product } from '../domain/types';
 import type { Transfer } from '../domain/transfers';
 import type { InvoiceStatus } from '../domain/invoicing';
 import type { Tender } from '../domain/payment';
+import type { Promotion } from '../domain/types';
 
 export type BranchKey = 'principal' | 'alterno';
 export type Warehouse = BranchKey | 'transit';
@@ -33,7 +34,7 @@ export interface Sale {
   customerName: string; rfc: string; total: number; method: PayMethod; methodLabel: string;
   status: InvoiceStatus; shiftNumber: number; lines: SaleLine[];
   creditPaid?: number; creditBalance?: number; creditDue?: string;
-  payments?: Tender[]; change?: number;
+  payments?: Tender[]; change?: number; discount?: number; promotions?: string[];
 }
 
 export interface Shift {
@@ -94,3 +95,5 @@ export interface SeedData {
 export interface ShiftMovement {
   id: string; kind: 'in' | 'out'; amount: number; reason: string; authorizedBy: string; at: string;
 }
+
+export interface PromotionRecord extends Promotion { companyId: string }

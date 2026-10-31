@@ -1,7 +1,8 @@
-import { cartTotal } from '../domain/cart';
+import { allocateDiscount } from '../domain/promotions';
 import { validatePayment, type Tender } from '../domain/payment';
 import type { CartLine } from '../domain/types';
 import { enqueue } from './outbox';
+import { priceCart } from './pricing';
 import { repos } from './repositories';
 import type { BranchKey, PayMethod, Sale } from './types';
 
@@ -44,10 +45,12 @@ export async function completeSale(input: CompleteSaleInput): Promise<CompleteSa
     }
   }
 
-  const total = cartTotal(lines);
+  const priced = await priceCart(companyId, lines);
+  const total = priced.total;
   const check = validatePayment(total, input.payments);
   if (!check.ok) return { ok: false, reason: 'payment', error: check.error ?? 'Pago inválido.' };
 
+  const shares = allocateDiscount(lines, priced.discount);
   const folio = await repos.folio.next(companyId, branch, 'sale');
   const customer = await repos.customer.byId(companyId, input.customerId);
   const used = input.payments.filter((p) => p.amount > 0);
@@ -59,9 +62,9 @@ export async function completeSale(input: CompleteSaleInput): Promise<CompleteSa
     methodLabel: LABELS[method], status: 'Pendiente', shiftNumber: shift.number,
     lines: lines.map((l, i) => ({
       productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '',
-      qty: l.qty, price: l.unitPrice, returned: 0
+      qty: l.qty, price: Math.round((l.qty * l.unitPrice - shares[i]) / l.qty), returned: 0
     })),
-    payments: used, change: check.change
+    payments: used, change: check.change, discount: priced.discount || undefined, promotions: priced.applied.length ? priced.applied : undefined
   };
   await repos.sale.save(sale);
 

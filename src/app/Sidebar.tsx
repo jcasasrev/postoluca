@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
-import { drain } from '../data/outbox';
+import { useEffect } from 'react';
 import { activeBranchKey, useCompany } from '../stores/company';
 import { useConnection } from '../stores/connection';
 import { useSession } from '../stores/session';
 import { useShift } from '../stores/shift';
-import { useToast, useUi, type ViewKey } from '../stores/ui';
+import { useUi, type ViewKey } from '../stores/ui';
 import { Icon } from '../ui/Icon';
 
 const NAV: Array<{ label?: string; items: Array<{ view: ViewKey; icon: string; text: string; kbd?: string }> }> = [
@@ -34,8 +33,7 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
   const user = useSession((s) => s.user)!;
   const shift = useShift((s) => s.shift);
   const { online, pending } = useConnection();
-  const [syncing, setSyncing] = useState(false);
-  const show = useToast((s) => s.show);
+  const setOutboxOpen = useUi((s) => s.setOutboxOpen);
 
   useEffect(() => {
     void useShift.getState().load(companyId);
@@ -43,13 +41,6 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
 
   const company = companies.find((c) => c.id === companyId);
   const branch = company?.branches.find((b) => b.key === activeBranchKey());
-
-  const syncNow = async () => {
-    setSyncing(true);
-    const r = await drain();
-    setSyncing(false);
-    show(online ? `Sincronizadas ${r.ok.length}, rechazadas ${r.rejected.length}.` : 'Sin conexión: la cola se envía al reconectar.', r.rejected.length ? 'warn' : undefined);
-  };
 
   return (
     <aside className="sidebar">
@@ -94,10 +85,10 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
         <div className="sync-card">
           <div className="sync-line">
             <span className={'live-dot' + (online ? '' : ' is-off')} />
-            <span>{online ? 'En línea' : 'Sin conexión'}</span>
-            <button className="link-btn" onClick={syncNow} disabled={syncing}>Detalle</button>
+            <span>{online ? (pending ? 'Pendientes' : 'En línea') : 'Sin conexión'}</span>
+            <button className="link-btn" id="syncDetailsBtn" onClick={() => setOutboxOpen(true)}>Detalle</button>
           </div>
-          <p>{pending ? `${pending} en cola` : 'Todo sincronizado'}</p>
+          <p id="sideSyncMeta">{pending ? `${pending} ${pending === 1 ? 'operación en cola' : 'operaciones en cola'}` : 'Todo sincronizado'}</p>
         </div>
         <div className="printer-line"><Icon name="i-printer" /><span>POS80 lista</span><span className="mini-dot" /></div>
         <div className="user-card">

@@ -5,6 +5,7 @@ import { formatMoney } from '../../domain/money';
 import { useCart } from '../../stores/cart';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
+import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
 export function Catalog({ focusSignal }: { focusSignal: number }) {
@@ -16,6 +17,9 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
   const [all, setAll] = useState<ProductRecord[]>([]);
   const [visible, setVisible] = useState<ProductRecord[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const { promos } = useCartTotals();
+  const today = new Date().toISOString().slice(0, 10);
+  const activePromo = promos.find((p) => today >= p.validFrom && today <= p.validTo);
 
   useEffect(() => {
     void repos.product.list(ctx.companyId).then(setAll);
@@ -52,7 +56,7 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
         </div>
         <div className="promo-chip">
           <Icon name="i-tag" />
-          <span><strong>Promo vigente</strong><br /><span>{ctx.company?.promoText}</span></span>
+          <span><strong>Promo vigente</strong><br /><span id="promoText">{activePromo ? `${activePromo.title} hasta el ${new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' }).format(new Date(activePromo.validTo + 'T12:00:00'))}` : 'Sin promociones vigentes'}</span></span>
         </div>
       </div>
 

@@ -11,9 +11,14 @@ export const VIEW_TITLES: Record<ViewKey, string> = {
 interface UiState {
   view: ViewKey;
   setView(view: ViewKey): void;
+  outboxOpen: boolean;
+  setOutboxOpen(open: boolean): void;
 }
 
-export const useUi = create<UiState>((set) => ({ view: 'venta', setView: (view) => set({ view }) }));
+export const useUi = create<UiState>((set) => ({
+  view: 'venta', setView: (view) => set({ view }),
+  outboxOpen: false, setOutboxOpen: (outboxOpen) => set({ outboxOpen })
+}));
 
 export interface ToastItem { id: number; message: string; variant?: 'warn' | 'error' }
 interface ToastState {

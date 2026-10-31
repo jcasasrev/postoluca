@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { repos } from '../../data/repositories';
 import type { Customer, ProductRecord } from '../../data/types';
-import { cartTotal } from '../../domain/cart';
 import { formatMoney, splitIva } from '../../domain/money';
 import { useCart } from '../../stores/cart';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
+import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
 export interface TicketActions {
@@ -36,7 +36,7 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
     void repos.folio.peek(ctx.companyId, ctx.branchKey, 'sale').then(setFolio);
   }, [ctx.companyId, ctx.branchKey, folioKey]);
 
-  const total = cartTotal(lines);
+  const { total, discount } = useCartTotals();
   const { subtotal, iva } = splitIva(total);
   const empty = lines.length === 0;
   const available = customer?.creditLimit == null ? null : customer.creditLimit - customer.balance;
@@ -112,6 +112,7 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
         )}
 
         <div className="ticket-foot">
+          {discount > 0 && <div className="summary-row" id="promoRow"><span>Descuento por promoción</span><strong>−{formatMoney(discount)}</strong></div>}
           <div className="summary-row"><span>Subtotal</span><strong>{formatMoney(subtotal)}</strong></div>
           <div className="summary-row"><span>IVA 16% incluido</span><strong>{formatMoney(iva)}</strong></div>
           <div className="summary-total">

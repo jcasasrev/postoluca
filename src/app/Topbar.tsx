@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { drain } from '../data/outbox';
 import { useCompany } from '../stores/company';
 import { useConnection } from '../stores/connection';
 import { useSession } from '../stores/session';
-import { useToast, useUi, VIEW_TITLES } from '../stores/ui';
+import { useUi, VIEW_TITLES } from '../stores/ui';
+import { syncNow } from './sync';
 import { Icon } from '../ui/Icon';
 
 const clock = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -11,10 +11,10 @@ const dateFmt = new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numer
 
 export function Topbar({ onSession }: { onSession(): void }) {
   const view = useUi((s) => s.view);
+  const setOutboxOpen = useUi((s) => s.setOutboxOpen);
   const user = useSession((s) => s.user)!;
   const { companyId, companies } = useCompany();
   const { online, pending, setOnline } = useConnection();
-  const show = useToast((s) => s.show);
   const [now, setNow] = useState(new Date());
   const [pop, setPop] = useState<'conn' | 'printer' | null>(null);
 
@@ -24,11 +24,6 @@ export function Topbar({ onSession }: { onSession(): void }) {
   }, []);
 
   const company = companies.find((c) => c.id === companyId);
-
-  const syncNow = async () => {
-    const r = await drain();
-    show(online ? `Sincronizadas ${r.ok.length}, rechazadas ${r.rejected.length}.` : 'Sin conexión: la cola se envía al reconectar.', r.rejected.length ? 'warn' : undefined);
-  };
 
   return (
     <header className="topbar">
@@ -57,8 +52,8 @@ export function Topbar({ onSession }: { onSession(): void }) {
                 </label>
               </div>
               <div className="popover-foot">
-                <span>{pending} en cola</span>
-                <button className="btn btn-outline btn-sm" onClick={syncNow}>Sincronizar ahora</button>
+                <button className="link-btn" id="outboxDetailsBtn" onClick={() => { setPop(null); setOutboxOpen(true); }}>{pending} en cola · Ver detalle</button>
+                <button className="btn btn-outline btn-sm" id="syncNowBtn" onClick={() => void syncNow()}>Sincronizar ahora</button>
               </div>
             </div>
           )}

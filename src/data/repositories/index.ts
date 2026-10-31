@@ -21,6 +21,9 @@ export const repos = {
   pendingSale: pendingSaleRepo,
   invoice: invoiceRepo,
   folio: folioRepo,
+  promotion: {
+    list: (companyId: string) => db.promotions.where('companyId').equals(companyId).toArray()
+  },
   intercompany: {
     list: () => db.intercompany.toArray(),
     byId: (id: string) => db.intercompany.get(id),

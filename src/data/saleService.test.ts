@@ -60,3 +60,24 @@ describe('completeSale', () => {
     expect(r).toMatchObject({ ok: false, reason: 'stock' });
   });
 });
+
+describe('promociones', () => {
+  it('aplica la promoción vigente: total con descuento, ticket y partidas prorrateadas', async () => {
+    const r = await completeSale({ ...base, lines: [{ productId: 'b12', qty: 1, unitPrice: 82000 }], payments: [{ method: 'cash', amount: 65600 }] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.sale.total).toBe(65600);
+    expect(r.sale.discount).toBe(16400);
+    expect(r.sale.lines[0].price).toBe(65600);
+  });
+
+  it('el pago se valida contra el total ya descontado', async () => {
+    const r = await completeSale({ ...base, lines: [{ productId: 'b12', qty: 1, unitPrice: 82000 }], payments: [{ method: 'cash', amount: 65000 }] });
+    expect(r).toMatchObject({ ok: false, reason: 'payment' });
+  });
+
+  it('una promoción de otra empresa no se aplica', async () => {
+    const r = await completeSale({ ...base, lines: [{ productId: 'b11', qty: 1, unitPrice: 54000 }], payments: [{ method: 'cash', amount: 54000 }] });
+    expect(r.ok && r.sale.discount).toBeFalsy();
+  });
+});

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { printer } from '../../data/printer';
 import { completeSale } from '../../data/saleService';
 import type { Sale } from '../../data/types';
-import { cartTotal } from '../../domain/cart';
 import { formatMoney, toCents } from '../../domain/money';
 import { validatePayment, type Tender } from '../../domain/payment';
 import { renderTicket } from '../../domain/ticket';
@@ -12,6 +11,7 @@ import { useShift } from '../../stores/shift';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
 type Method = 'cash' | 'card' | 'transfer' | 'mixed';
@@ -34,7 +34,7 @@ export function PayModal({ open, onClose, onDone }: { open: boolean; onClose(): 
   const [reference, setReference] = useState('');
   const [done, setDone] = useState<Done | null>(null);
   const [busy, setBusy] = useState(false);
-  const total = cartTotal(lines);
+  const { total } = useCartTotals();
 
   useEffect(() => {
     if (open) { setMethod('cash'); setCash(''); setMixCash(''); setMixCard(''); setReference(''); setDone(null); }

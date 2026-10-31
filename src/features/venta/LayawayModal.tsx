@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createLayaway } from '../../data/creditService';
 import { repos } from '../../data/repositories';
 import type { Customer, Layaway } from '../../data/types';
-import { cartTotal } from '../../domain/cart';
 import { minLayawayDeposit } from '../../domain/layaway';
 import { formatMoney, toCents } from '../../domain/money';
 import type { TenderMethod } from '../../domain/payment';
@@ -10,6 +9,7 @@ import { useCart } from '../../stores/cart';
 import { useShift } from '../../stores/shift';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' });
@@ -24,14 +24,16 @@ export function LayawayModal({ open, onClose, onPickCustomer, onDone }: { open: 
   const [method, setMethod] = useState<TenderMethod>('cash');
   const [error, setError] = useState('');
   const [done, setDone] = useState<Layaway | null>(null);
-  const total = cartTotal(lines);
+  const { total } = useCartTotals();
   const minimum = minLayawayDeposit(total);
+  const totalRef = useRef(total);
+  totalRef.current = total;
 
   // Reinicia el formulario solo al abrir: clear() cambia el cliente al terminar y no debe borrar la vista de éxito.
   useEffect(() => {
     if (!open) return;
     setDone(null); setError(''); setTerm('90'); setDate(''); setMethod('cash');
-    setDeposit((minLayawayDeposit(cartTotal(useCart.getState().lines)) / 100).toFixed(2));
+    setDeposit((minLayawayDeposit(totalRef.current) / 100).toFixed(2));
   }, [open]);
   useEffect(() => {
     if (open) void repos.customer.byId(ctx.companyId, customerId).then(setCustomer);

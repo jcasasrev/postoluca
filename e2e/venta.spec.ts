@@ -49,3 +49,15 @@ test('cambiar de cliente se refleja en el ticket', async ({ page }) => {
   await page.getByRole('button', { name: /Taller La Cadena/ }).click();
   await expect(page.locator('.ticket-customer-name')).toHaveText('Taller La Cadena');
 });
+
+test('la promoción vigente descuenta en el ticket y el cobro usa el total con descuento', async ({ page }) => {
+  await expect(page.locator('#promoText')).toContainText('Multiherramienta Topeak al 20%');
+  await page.getByRole('button', { name: 'Agregar Multiherramienta Topeak' }).click();
+  await expect(page.locator('#promoRow')).toContainText('−$164.00');
+  await expect(page.locator('.total-amount')).toHaveText('$656.00');
+  await page.click('#payBtn');
+  await page.fill('#cashReceived', '656');
+  await expect(page.locator('#confirmPay')).toBeEnabled();
+  await page.click('#confirmPay');
+  await expect(page.locator('.ticket-preview')).toContainText('$656.00');
+});

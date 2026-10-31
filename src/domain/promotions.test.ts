@@ -35,3 +35,18 @@ describe('promotions', () => {
     expect(splitIva(cartTotal(lines) - r.discount).iva).toBe(splitIva(18000).iva);
   });
 });
+
+import { allocateDiscount } from './promotions';
+
+describe('allocateDiscount', () => {
+  it('reparte el descuento entre las partidas proporcional a su importe y suma exacto', () => {
+    const l: CartLine[] = [{ productId: 'a', qty: 1, unitPrice: 30000 }, { productId: 'b', qty: 2, unitPrice: 35000 }];
+    const shares = allocateDiscount(l, 10000);
+    expect(shares.reduce((s, n) => s + n, 0)).toBe(10000);
+    expect(shares[0]).toBe(3000);
+    expect(shares[1]).toBe(7000);
+  });
+  it('sin descuento todas las partidas quedan en cero', () => {
+    expect(allocateDiscount([{ productId: 'a', qty: 1, unitPrice: 100 }], 0)).toEqual([0]);
+  });
+});

@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { IcOp } from '../domain/intercompany';
 import type {
-  Company, Customer, InvoiceDoc, Layaway, Payment, PendingSale, ProductRecord, ReturnDoc, Sale, Shift, TransferDoc
+  Company, Customer, InvoiceDoc, Layaway, Payment, PendingSale, ProductRecord, PromotionRecord, ReturnDoc, Sale, Shift, TransferDoc
 } from './types';
 
 export interface OutboxRow {
@@ -38,6 +38,7 @@ export class PosDb extends Dexie {
   outbox!: Table<OutboxRow, string>;
   audit!: Table<AuditRow, string>;
   intercompany!: Table<IcOp, string>;
+  promotions!: Table<PromotionRecord, string>;
 
   constructor(name = 'rodada-pos') {
     super(name);
@@ -58,6 +59,7 @@ export class PosDb extends Dexie {
     });
     this.version(2).stores({ audit: 'id, companyId' });
     this.version(3).stores({ intercompany: 'id' });
+    this.version(4).stores({ promotions: 'id, companyId' });
   }
 }
 

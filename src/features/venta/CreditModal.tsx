@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { sellOnCredit, termDays } from '../../data/creditService';
 import { repos } from '../../data/repositories';
 import type { Customer } from '../../data/types';
-import { cartTotal } from '../../domain/cart';
 import { can } from '../../domain/permissions';
 import { formatMoney } from '../../domain/money';
 import { useCart } from '../../stores/cart';
@@ -11,6 +10,7 @@ import { useShift } from '../../stores/shift';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
 const DENIAL: Record<string, string> = {
@@ -29,7 +29,7 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
   const [customer, setCustomer] = useState<Customer | undefined>();
   const [denied, setDenied] = useState<string | null>(null);
   const [pin, setPin] = useState('');
-  const total = cartTotal(lines);
+  const { total } = useCartTotals();
 
   useEffect(() => {
     if (open) { setDenied(null); setPin(''); void repos.customer.byId(ctx.companyId, customerId).then(setCustomer); }
