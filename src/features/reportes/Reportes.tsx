@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { repos } from '../../data/repositories';
 import { DAILY_HISTORY } from '../../data/seed/history';
 import type { ProductRecord, Sale } from '../../data/types';
+import { eliminationFor } from '../../domain/intercompany';
 import { formatMoney } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import { dailySeries, dayKey, exportCsv, filterSales, salesByPayment, summarize, topProducts } from '../../domain/reports';
@@ -64,7 +65,7 @@ export function Reportes() {
   const setView = useUi((s) => s.setView);
   const [sales, setSales] = useState<Sale[]>([]);
   const [products, setProducts] = useState<ProductRecord[]>([]);
-  const [consolidated, setConsolidated] = useState<Array<{ rfc: string; name: string; total: number; tickets: number }> | null>(null);
+  const [consolidated, setConsolidated] = useState<{ groups: Array<{ rfc: string; name: string; total: number; tickets: number }>; intercompany: number } | null>(null);
   const canConsolidate = can(ctx.user.role, 'consolidated_report');
   const day = dayKey(new Date().toISOString());
 
@@ -100,7 +101,8 @@ export function Reportes() {
       g.total += s.total; g.tickets += s.tickets;
       groups.set(c.rfc, g);
     }
-    setConsolidated([...groups.values()]);
+    const ops = (await repos.intercompany.list()).filter((o) => dayKey(o.createdAt) === day);
+    setConsolidated({ groups: [...groups.values()], intercompany: eliminationFor(ops) });
   };
 
   return (
@@ -154,8 +156,9 @@ export function Reportes() {
                 <button className="btn btn-outline btn-sm" id="consolidatedBtn" onClick={loadConsolidated}>Ver consolidado</button></div>
               {consolidated && (
                 <div className="panel-body" id="consolidatedRows">
-                  {consolidated.map((g) => <div key={g.rfc} className="mix-list-row">{g.name} <span className="mono">{g.rfc}</span> <strong>{g.tickets} tickets, {formatMoney(g.total)}</strong></div>)}
-                  <div className="mix-list-row"><strong>Total grupo {formatMoney(consolidated.reduce((s, g) => s + g.total, 0))}</strong></div>
+                  {consolidated.groups.map((g) => <div key={g.rfc} className="mix-list-row">{g.name} <span className="mono">{g.rfc}</span> <strong>{g.tickets} tickets, {formatMoney(g.total)}</strong></div>)}
+                  <div className="mix-list-row" id="icElimination">Operaciones intercompany del día (eliminadas, no entran a caja) <strong>{formatMoney(consolidated.intercompany)}</strong></div>
+                  <div className="mix-list-row"><strong>Total grupo {formatMoney(consolidated.groups.reduce((s, g) => s + g.total, 0))}</strong></div>
                 </div>
               )}
             </section>

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { Devoluciones } from '../features/devoluciones/Devoluciones';
 import { Facturacion } from '../features/facturacion/Facturacion';
+import { Intercompany } from '../features/intercompany/Intercompany';
 import { Inventario } from '../features/inventario/Inventario';
 import { Pagos } from '../features/pagos/Pagos';
 import { Reportes } from '../features/reportes/Reportes';
@@ -22,5 +23,5 @@ export const VIEWS: Record<ViewKey, ComponentType> = {
   pagos: Pagos,
   reportes: Reportes,
   facturacion: Facturacion,
-  intercompany: stub('Intercompany')
+  intercompany: Intercompany
 };

@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import type { IcOp } from '../domain/intercompany';
 import type {
   Company, Customer, InvoiceDoc, Layaway, Payment, PendingSale, ProductRecord, ReturnDoc, Sale, Shift, TransferDoc
 } from './types';
@@ -36,6 +37,7 @@ export class PosDb extends Dexie {
   folios!: Table<{ key: string; next: number }, string>;
   outbox!: Table<OutboxRow, string>;
   audit!: Table<AuditRow, string>;
+  intercompany!: Table<IcOp, string>;
 
   constructor(name = 'rodada-pos') {
     super(name);
@@ -55,6 +57,7 @@ export class PosDb extends Dexie {
       outbox: 'id, idempotencyKey, status'
     });
     this.version(2).stores({ audit: 'id, companyId' });
+    this.version(3).stores({ intercompany: 'id' });
   }
 }
 

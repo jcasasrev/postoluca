@@ -1,3 +1,5 @@
+import type { IcOp } from '../../domain/intercompany';
+import { db } from '../db';
 import { folioRepo } from './folio.repo';
 import { productRepo } from './product.repo';
 import {
@@ -18,7 +20,12 @@ export const repos = {
   layaway: layawayRepo,
   pendingSale: pendingSaleRepo,
   invoice: invoiceRepo,
-  folio: folioRepo
+  folio: folioRepo,
+  intercompany: {
+    list: () => db.intercompany.toArray(),
+    byId: (id: string) => db.intercompany.get(id),
+    save: async (op: IcOp) => { await db.intercompany.put(op); }
+  }
 };
 
 export type Repos = typeof repos;
