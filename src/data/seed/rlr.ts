@@ -106,6 +106,6 @@ export const rlrSeed: SeedData = {
   folios: [
     { key: `${C}:principal:sale`, next: 412 }, { key: `${C}:alterno:sale`, next: 120 },
     { key: `${C}:principal:invoice`, next: 118 }, { key: `${C}:alterno:invoice`, next: 118 },
-    { key: `${C}:all:layaway`, next: 2 }, { key: `${C}:all:payment`, next: 1 }
+    { key: `${C}:all:transfer`, next: 116 }, { key: `${C}:all:layaway`, next: 2 }, { key: `${C}:all:payment`, next: 1 }
   ]
 };

@@ -1,15 +1,15 @@
 import { db } from '../db';
 import type { BranchKey } from '../types';
 
-export type FolioType = 'sale' | 'invoice' | 'return' | 'layaway' | 'payment';
+export type FolioType = 'sale' | 'invoice' | 'return' | 'layaway' | 'payment' | 'transfer';
 
 export interface FolioRepository {
   next(companyId: string, branch: BranchKey, type: FolioType): Promise<string>;
   peek(companyId: string, branch: BranchKey, type: FolioType): Promise<string>;
 }
 
-const COMPANY_WIDE: FolioType[] = ['return', 'layaway', 'payment'];
-const SERIES: Record<'return' | 'layaway' | 'payment', string> = { return: 'DV', layaway: 'AP', payment: 'PG' };
+const COMPANY_WIDE: FolioType[] = ['return', 'layaway', 'payment', 'transfer'];
+const SERIES: Record<'return' | 'layaway' | 'payment' | 'transfer', string> = { return: 'DV', layaway: 'AP', payment: 'PG', transfer: 'PED' };
 
 async function format(companyId: string, branch: BranchKey, type: FolioType, consume: boolean): Promise<string> {
   const company = await db.companies.get(companyId);

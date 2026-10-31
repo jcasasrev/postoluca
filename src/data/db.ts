@@ -16,6 +16,11 @@ export interface OutboxRow {
 
 type Key = [string, string];
 
+export interface AuditRow {
+  id: string; companyId: string; at: string; user: string; action: string; entity: string;
+  before: unknown; after: unknown; reason: string; authorizedBy: string;
+}
+
 export class PosDb extends Dexie {
   companies!: Table<Company, string>;
   products!: Table<ProductRecord, Key>;
@@ -30,6 +35,7 @@ export class PosDb extends Dexie {
   invoices!: Table<InvoiceDoc, Key>;
   folios!: Table<{ key: string; next: number }, string>;
   outbox!: Table<OutboxRow, string>;
+  audit!: Table<AuditRow, string>;
 
   constructor(name = 'rodada-pos') {
     super(name);
@@ -48,6 +54,7 @@ export class PosDb extends Dexie {
       folios: 'key',
       outbox: 'id, idempotencyKey, status'
     });
+    this.version(2).stores({ audit: 'id, companyId' });
   }
 }
 

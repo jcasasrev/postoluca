@@ -1,0 +1,151 @@
+import { ulid } from 'ulid';
+import { transferReceivedFor, type ReceptionGuide } from '../domain/transfers';
+import { db } from './db';
+import { repos } from './repositories';
+import type { BranchKey, TransferDoc, Warehouse } from './types';
+
+const num = (id: string) => id.replace(/\D/g, '');
+
+export interface RequestTransferInput {
+  companyId: string;
+  requester: BranchKey;
+  supplier: BranchKey;
+  lines: Array<{ productId: string; requested: number }>;
+  note: string;
+  requestedBy: string;
+}
+
+export type RequestTransferResult =
+  | { ok: true; transfer: TransferDoc }
+  | { ok: false; reason: 'empty' | 'same_warehouse' };
+
+/** Pedido de mercancía entre almacenes de la misma empresa (solicitud → surtido → tránsito → recepción). */
+export async function requestTransfer(input: RequestTransferInput): Promise<RequestTransferResult> {
+  const lines = input.lines.filter((l) => l.requested > 0);
+  if (!lines.length) return { ok: false, reason: 'empty' };
+  if (input.requester === input.supplier) return { ok: false, reason: 'same_warehouse' };
+  const transfer: TransferDoc = {
+    id: await repos.folio.next(input.companyId, input.requester, 'transfer'), companyId: input.companyId,
+    requester: input.requester, supplier: input.supplier, createdAt: new Date().toISOString(),
+    requestedBy: input.requestedBy, note: input.note,
+    lines: lines.map((l) => ({ productId: l.productId, requested: l.requested, shipped: 0 })),
+    transferGuide: null, receptionGuides: []
+  };
+  await repos.transfer.save(transfer);
+  return { ok: true, transfer };
+}
+
+export interface FulfillInput {
+  companyId: string;
+  id: string;
+  shipped: Record<string, number>;
+  shippedBy: string;
+  note: string;
+}
+
+export type FulfillResult =
+  | { ok: true; transfer: TransferDoc }
+  | { ok: false; reason: 'not_found' | 'already_shipped' | 'invalid' }
+  | { ok: false; reason: 'stock'; productId: string };
+
+/** Surte el pedido: genera la guía de traslado, descuenta la surtidora y deja la mercancía en tránsito. */
+export async function fulfillTransfer(input: FulfillInput): Promise<FulfillResult> {
+  const t = await repos.transfer.byId(input.companyId, input.id);
+  if (!t) return { ok: false, reason: 'not_found' };
+  if (t.transferGuide) return { ok: false, reason: 'already_shipped' };
+  const supplier = t.supplier as BranchKey;
+  let total = 0;
+  for (const line of t.lines) {
+    const qty = input.shipped[line.productId] ?? 0;
+    if (qty < 0 || qty > line.requested) return { ok: false, reason: 'invalid' };
+    if (qty > 0) {
+      const p = await repos.product.byId(input.companyId, line.productId);
+      if (p && !p.service && qty > p.stock[supplier]) return { ok: false, reason: 'stock', productId: line.productId };
+    }
+    total += qty;
+  }
+  if (total === 0) return { ok: false, reason: 'invalid' };
+
+  for (const line of t.lines) {
+    const qty = input.shipped[line.productId] ?? 0;
+    if (qty > 0) {
+      await repos.product.adjustStock(input.companyId, supplier, line.productId, -qty);
+      await repos.product.adjustStock(input.companyId, 'transit', line.productId, qty);
+    }
+  }
+  const updated: TransferDoc = {
+    ...t,
+    lines: t.lines.map((l) => ({ ...l, shipped: input.shipped[l.productId] ?? 0 })),
+    transferGuide: { id: `GT-${num(t.id)}`, createdAt: new Date().toISOString(), shippedBy: input.shippedBy, note: input.note }
+  };
+  await repos.transfer.save(updated);
+  return { ok: true, transfer: updated };
+}
+
+export interface ReceiveInput {
+  companyId: string;
+  id: string;
+  received: Record<string, number>;
+  receivedBy: string;
+  note: string;
+}
+
+export type ReceiveResult =
+  | { ok: true; transfer: TransferDoc; guide: ReceptionGuide }
+  | { ok: false; reason: 'not_found' | 'not_shipped' | 'invalid' };
+
+/** Registra una guía de recepción (puede ser parcial); lo no recibido queda pendiente en la misma guía de traslado. */
+export async function receiveTransfer(input: ReceiveInput): Promise<ReceiveResult> {
+  const t = await repos.transfer.byId(input.companyId, input.id);
+  if (!t) return { ok: false, reason: 'not_found' };
+  if (!t.transferGuide) return { ok: false, reason: 'not_shipped' };
+  const requester = t.requester as BranchKey;
+  const guideLines: Array<{ productId: string; qty: number }> = [];
+  for (const line of t.lines) {
+    const qty = input.received[line.productId] ?? 0;
+    if (qty < 0 || qty > line.shipped - transferReceivedFor(line.productId, t)) return { ok: false, reason: 'invalid' };
+    if (qty > 0) guideLines.push({ productId: line.productId, qty });
+  }
+  if (!guideLines.length) return { ok: false, reason: 'invalid' };
+
+  for (const l of guideLines) {
+    await repos.product.adjustStock(input.companyId, 'transit', l.productId, -l.qty);
+    await repos.product.adjustStock(input.companyId, requester, l.productId, l.qty);
+  }
+  const guide: ReceptionGuide = {
+    id: `GR-${num(t.id)}-${String(t.receptionGuides.length + 1).padStart(2, '0')}`, createdAt: new Date().toISOString(),
+    receivedBy: input.receivedBy, note: input.note, lines: guideLines
+  };
+  const updated = { ...t, receptionGuides: [...t.receptionGuides, guide] };
+  await repos.transfer.save(updated);
+  return { ok: true, transfer: updated, guide };
+}
+
+export interface AdjustInput {
+  companyId: string;
+  warehouse: Warehouse;
+  productId: string;
+  delta: number;
+  reason: string;
+  authorizedBy: string;
+  user: string;
+}
+
+export type AdjustResult = { ok: true } | { ok: false; reason: 'reason_required' | 'authorization_required' | 'not_found' | 'negative' | 'invalid' };
+
+/** Ajuste de inventario con motivo y autorización; el stock negativo se bloquea y todo ajuste queda auditado. */
+export async function adjustInventory(input: AdjustInput): Promise<AdjustResult> {
+  if (!input.reason.trim()) return { ok: false, reason: 'reason_required' };
+  if (!input.authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
+  if (!input.delta) return { ok: false, reason: 'invalid' };
+  const p = await repos.product.byId(input.companyId, input.productId);
+  if (!p) return { ok: false, reason: 'not_found' };
+  const before = p.stock[input.warehouse];
+  if (before + input.delta < 0) return { ok: false, reason: 'negative' };
+  await repos.product.adjustStock(input.companyId, input.warehouse, input.productId, input.delta);
+  await db.audit.add({
+    id: ulid(), companyId: input.companyId, at: new Date().toISOString(), user: input.user, action: 'inventory_adjust',
+    entity: input.productId, before, after: before + input.delta, reason: input.reason, authorizedBy: input.authorizedBy
+  });
+  return { ok: true };
+}
