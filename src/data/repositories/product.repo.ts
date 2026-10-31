@@ -20,7 +20,8 @@ export function clearProductIndex(): void {
 async function loadIndex(companyId: string): Promise<ProductRecord[]> {
   let rows = index.get(companyId);
   if (!rows) {
-    rows = await db.products.where('companyId').equals(companyId).toArray();
+    rows = (await db.products.where('companyId').equals(companyId).toArray())
+      .sort((a, b) => a.id.localeCompare(b.id, 'es', { numeric: true })); // orden natural del catálogo: b1, b2, … b10
     index.set(companyId, rows);
   }
   return rows;

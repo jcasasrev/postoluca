@@ -19,3 +19,17 @@
 .payment-invoice + .payment-invoice { margin-top: 6px; }
 .payment-invoice-info { display: flex; flex-direction: column; font-size: 11px; }
 .payment-invoice-info span { font-size: 9px; color: var(--muted); }
+
+/* Éxito = verde. La marca es naranja, pero "ok / en línea / conforme" debe seguir leyéndose como éxito. */
+:root { --ok: #2F8F4E; --ok-ink: #1F5C33; --ok-soft: #E2F1E6; --ok-line: #BEDFC7; }
+.live-dot, .mini-dot, .status-dot:not(.status-dot-ink), .stock-chip::before, .session-live > span:first-child { background: var(--ok); }
+.live-dot.offline, .live-dot.syncing { background: #DDB15E; }
+.tag.ok { color: var(--ok-ink); background: var(--ok-soft); }
+.session-live { color: var(--ok-ink); background: var(--ok-soft); }
+.session-live.is-closed { color: var(--muted); background: var(--sage-100); }
+.session-live.is-closed > span:first-child { background: var(--muted-soft); }
+.return-success { background: var(--ok-soft); border-color: var(--ok-line); }
+.return-success-icon, .success-mark { background: var(--ok); }
+.ok-text, .stat-meta.positive, .count-figure strong.is-ok, .doc-summary .is-ok strong, .reception-total strong.is-ok { color: var(--ok); }
+.movement-icon.in, .check-list svg { color: var(--ok); }
+.movement-icon.in { background: var(--ok-soft); }
