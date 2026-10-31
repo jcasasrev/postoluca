@@ -57,6 +57,8 @@ export interface ReturnDoc {
   id: string; companyId: string; branch: BranchKey; saleId: string; createdAt: string;
   lines: Array<{ productId: string; qty: number }>; reason: string; resolution: 'refund' | 'exchange';
   refundMethod: PayMethod; total: number; creditNoteRequired: boolean; authorizedBy: string;
+  exchange?: Array<{ productId: string; qty: number }>;
+  settlement?: { kind: 'refund' | 'collect' | 'even'; amount: number }; restock?: boolean;
 }
 
 export interface Layaway {
