@@ -76,6 +76,7 @@ export interface PendingSale {
 export interface InvoiceDoc {
   id: string; companyId: string; branch: BranchKey; kind: 'individual' | 'global' | 'credit_note';
   saleIds: string[]; uuid: string; total: number; createdAt: string; rfc: string; cancelled?: boolean;
+  relatedTo?: string; cfdiUse?: string; email?: string; name?: string; day?: string;
 }
 
 export interface SeedData {
