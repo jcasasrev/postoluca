@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Role } from '../domain/types';
 import type { BranchKey } from '../data/types';
+import { useCart } from './cart';
 
 export const MANAGER_PIN = '1234';
 const SESSION_KEY = 'rodada.pos.session';
@@ -67,6 +68,7 @@ export const useSession = create<SessionState>((set) => ({
     return { ok: true };
   },
   logout() {
+    useCart.getState().clear(); // el ticket en curso se descarta al cerrar sesión
     writeStored(null);
     set({ user: null });
   },

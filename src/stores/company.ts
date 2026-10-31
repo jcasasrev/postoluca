@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { repos } from '../data/repositories';
 import type { BranchKey, Company } from '../data/types';
+import { useCart } from './cart';
 import { useSession } from './session';
 
 interface CompanyState {
@@ -24,6 +25,7 @@ export const useCompany = create<CompanyState>((set, get) => ({
     if (id === get().companyId) return { ok: true };
     const shift = await repos.shift.get(get().companyId, activeBranchKey());
     if (shift?.open) return { ok: false, reason: 'shift_open' };
+    useCart.getState().clear(); // un ticket no puede viajar a otra empresa
     set({ companyId: id });
     return { ok: true };
   }

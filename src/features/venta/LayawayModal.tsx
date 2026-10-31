@@ -9,6 +9,7 @@ import { useCart } from '../../stores/cart';
 import { useShift } from '../../stores/shift';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useGuard } from '../../ui/useGuard';
 import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
@@ -42,7 +43,7 @@ export function LayawayModal({ open, onClose, onPickCustomer, onDone }: { open: 
   const dueText = term === '90' ? dateFmt.format(new Date(Date.now() + 90 * 86400000)) : date ? dateFmt.format(new Date(date + 'T12:00:00')) : 'Elige una fecha';
   const dep = toCents(deposit);
 
-  const confirm = async () => {
+  const [confirm, confirming] = useGuard(async () => {
     if (term === 'date' && !date) { setError('Elige la fecha límite del apartado.'); return; }
     const r = await createLayaway({
       companyId: ctx.companyId, branch: ctx.branchKey, cashier: ctx.user.name, customerId, lines, deposit: dep, method,
@@ -60,7 +61,7 @@ export function LayawayModal({ open, onClose, onPickCustomer, onDone }: { open: 
     clear();
     setDone(r.layaway);
     onDone();
-  };
+  });
 
   const customerMissing = customerId === 'public';
 
@@ -115,7 +116,7 @@ export function LayawayModal({ open, onClose, onPickCustomer, onDone }: { open: 
             <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
             {customerMissing
               ? <button className="btn btn-primary" onClick={() => { onClose(); onPickCustomer(); }}>Elegir cliente</button>
-              : <button className="btn btn-primary" id="confirmLayaway" onClick={confirm}>Crear apartado</button>}
+              : <button className="btn btn-primary" id="confirmLayaway" disabled={confirming} onClick={confirm}>Crear apartado</button>}
           </footer>
         </div>
       )}

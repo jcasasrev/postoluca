@@ -1,9 +1,10 @@
-import { allocateDiscount } from '../domain/promotions';
 import { validatePayment, type Tender } from '../domain/payment';
 import type { CartLine } from '../domain/types';
+import { db } from './db';
 import { enqueue } from './outbox';
-import { priceCart } from './pricing';
+import { priceCart, type PricedCart } from './pricing';
 import { repos } from './repositories';
+import { atomic } from './tx';
 import type { BranchKey, PayMethod, Sale } from './types';
 
 export interface CompleteSaleInput {
@@ -20,6 +21,7 @@ export type CompleteSaleResult =
   | { ok: true; sale: Sale; change: number }
   | { ok: false; reason: 'shift_closed' | 'empty' }
   | { ok: false; reason: 'stock'; productId: string; available: number }
+  | { ok: false; reason: 'unknown_product'; productId: string }
   | { ok: false; reason: 'payment'; error: string };
 
 const LABELS: Record<PayMethod, string> = {
@@ -28,16 +30,23 @@ const LABELS: Record<PayMethod, string> = {
 
 /** Registra una venta de contado: valida, asigna folio, descuenta stock, actualiza turno y encola en la outbox. */
 export async function completeSale(input: CompleteSaleInput): Promise<CompleteSaleResult> {
+  const priced = await priceCart(input.companyId, input.lines); // fuera de la transacción: no necesita aislamiento
+  return atomic(() => completeSaleTx(input, priced));
+}
+
+async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Promise<CompleteSaleResult> {
   const { companyId, branch, lines } = input;
   if (!lines.length) return { ok: false, reason: 'empty' };
   const shift = await repos.shift.get(companyId, branch);
   if (!shift?.open) return { ok: false, reason: 'shift_closed' };
 
   const products = await Promise.all(lines.map((l) => repos.product.byId(companyId, l.productId)));
+  const missing = lines.find((_, i) => !products[i]);
+  if (missing) return { ok: false, reason: 'unknown_product', productId: missing.productId }; // nunca mezcla catálogos de otra empresa
   const stockBefore = new Map<string, number>();
   for (let i = 0; i < lines.length; i++) {
-    const p = products[i];
-    if (!p || p.service) continue;
+    const p = products[i]!;
+    if (p.service) continue;
     const available = p.stock[branch];
     stockBefore.set(p.id, available);
     if (!input.allowNoStock && lines[i].qty > available) {
@@ -45,12 +54,11 @@ export async function completeSale(input: CompleteSaleInput): Promise<CompleteSa
     }
   }
 
-  const priced = await priceCart(companyId, lines);
   const total = priced.total;
+  if (!(total > 0)) return { ok: false, reason: 'payment', error: 'El total de la venta debe ser mayor a cero.' };
   const check = validatePayment(total, input.payments);
   if (!check.ok) return { ok: false, reason: 'payment', error: check.error ?? 'Pago inválido.' };
 
-  const shares = allocateDiscount(lines, priced.discount);
   const folio = await repos.folio.next(companyId, branch, 'sale');
   const customer = await repos.customer.byId(companyId, input.customerId);
   const used = input.payments.filter((p) => p.amount > 0);
@@ -61,16 +69,17 @@ export async function completeSale(input: CompleteSaleInput): Promise<CompleteSa
     customerName: customer?.name ?? 'Público en general', rfc: customer?.rfc ?? '', total, method,
     methodLabel: LABELS[method], status: 'Pendiente', shiftNumber: shift.number,
     lines: lines.map((l, i) => ({
-      productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '',
-      qty: l.qty, price: Math.round((l.qty * l.unitPrice - shares[i]) / l.qty), returned: 0
+      productId: l.productId, name: products[i]!.name, sku: products[i]!.sku, qty: l.qty, price: l.unitPrice,
+      returned: 0, discount: priced.shares[i] || undefined
     })),
-    payments: used, change: check.change, discount: priced.discount || undefined, promotions: priced.applied.length ? priced.applied : undefined
+    payments: used, change: check.change, discount: priced.discount || undefined,
+    promotions: priced.applied.length ? priced.applied : undefined
   };
   await repos.sale.save(sale);
 
   for (const l of lines) {
-    const p = products.find((x) => x?.id === l.productId);
-    if (p && !p.service) await repos.product.adjustStock(companyId, branch, p.id, -l.qty);
+    const p = products.find((x) => x?.id === l.productId)!;
+    if (!p.service) await repos.product.adjustStock(companyId, branch, p.id, -l.qty);
   }
 
   const cash = used.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0) - check.change;
@@ -85,11 +94,43 @@ export async function completeSale(input: CompleteSaleInput): Promise<CompleteSa
     type: 'sale', companyId, idempotencyKey: `sale:${companyId}:${folio}`,
     payload: {
       saleId: folio, branch, payments: used,
-      lines: lines.map((l, i) => ({
-        productId: l.productId, qty: l.qty, stockBefore: stockBefore.get(l.productId), service: products[i]?.service
-      }))
+      lines: lines.map((l, i) => ({ productId: l.productId, qty: l.qty, stockBefore: stockBefore.get(l.productId), service: products[i]!.service }))
     }
   });
 
   return { ok: true, sale, change: check.change };
+}
+
+export type CancelRejectedResult = { ok: true } | { ok: false; reason: 'authorization_required' | 'not_found' | 'invalid_state' };
+
+/** Resuelve un rechazo del sistema actual cancelando el ticket local: revierte inventario y turno y cierra la operación. */
+export function cancelRejectedSale(outboxId: string, authorizedBy: string): Promise<CancelRejectedResult> {
+  return atomic(async () => {
+    if (!authorizedBy.trim()) return { ok: false, reason: 'authorization_required' } as const;
+    const row = await db.outbox.get(outboxId);
+    const payload = row?.payload as { saleId?: string; lines?: Array<{ productId: string; stockBefore?: number; qty: number; service?: boolean }> } | undefined;
+    if (!row || row.type !== 'sale' || !payload?.saleId) return { ok: false, reason: 'not_found' } as const;
+    if (row.status === 'done' || row.status === 'cancelled') return { ok: false, reason: 'invalid_state' } as const;
+    const sale = await repos.sale.byId(row.companyId, payload.saleId);
+    if (!sale || sale.status === 'Cancelado') return { ok: false, reason: 'invalid_state' } as const;
+
+    for (const l of payload.lines ?? []) {
+      if (l.service) continue;
+      const restore = l.stockBefore === undefined ? l.qty : Math.min(l.qty, l.stockBefore);
+      await repos.product.adjustStock(sale.companyId, sale.branch, l.productId, restore);
+    }
+    const shift = await repos.shift.get(sale.companyId, sale.branch);
+    if (shift && shift.number === sale.shiftNumber) {
+      const used = sale.payments ?? [];
+      const sum = (m: Tender['method']) => used.filter((p) => p.method === m).reduce((s, p) => s + p.amount, 0);
+      await repos.shift.save({
+        ...shift, tickets: shift.tickets - 1, salesTotal: shift.salesTotal - sale.total,
+        cashSales: shift.cashSales - (sum('cash') - (sale.change ?? 0)), cardSales: shift.cardSales - sum('card'),
+        transferSales: shift.transferSales - sum('transfer')
+      });
+    }
+    await repos.sale.save({ ...sale, status: 'Cancelado' });
+    await db.outbox.put({ ...row, status: 'cancelled', rejection: row.rejection });
+    return { ok: true } as const;
+  });
 }

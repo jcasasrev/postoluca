@@ -68,7 +68,7 @@ describe('promociones', () => {
     if (!r.ok) return;
     expect(r.sale.total).toBe(65600);
     expect(r.sale.discount).toBe(16400);
-    expect(r.sale.lines[0].price).toBe(65600);
+    expect(r.sale.lines[0]).toMatchObject({ price: 82000, discount: 16400 });
   });
 
   it('el pago se valida contra el total ya descontado', async () => {

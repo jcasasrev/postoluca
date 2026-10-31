@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { db, type OutboxRow } from '../data/db';
 import { retry } from '../data/outbox';
+import { cancelRejectedSale } from '../data/saleService';
 import { clearProductIndex } from '../data/repositories/product.repo';
 import { useCompany } from '../stores/company';
+import { useSession } from '../stores/session';
+import { useShift } from '../stores/shift';
+import { Modal } from '../ui/Modal';
 import { useConnection } from '../stores/connection';
 import { useToast, useUi } from '../stores/ui';
 import { Icon } from '../ui/Icon';
 import { SidePanel } from '../ui/SidePanel';
 import { syncNow } from './sync';
 
-const TYPE: Record<OutboxRow['type'], string> = { sale: 'Venta', return: 'Devolución', payment: 'Pago', cash: 'Caja' };
+const TYPE: Record<OutboxRow['type'], string> = {
+  sale: 'Venta', return: 'Devolución', payment: 'Pago', cash: 'Caja', invoice: 'Factura', transfer: 'Traslado',
+  shift: 'Turno', inventory: 'Inventario', intercompany: 'Intercompany'
+};
 const STATUS = { pending: { label: 'En cola', cls: 'warn' }, rejected: { label: 'Rechazada', cls: 'danger' }, done: { label: 'Enviada', cls: 'ok' } } as const;
 const timeFmt = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -19,11 +26,15 @@ export function OutboxPanel() {
   const companyId = useCompany((s) => s.companyId);
   const { online, pending } = useConnection();
   const show = useToast((s) => s.show);
+  const authorize = useSession((s) => s.authorize);
   const [rows, setRows] = useState<OutboxRow[]>([]);
+  const [cancelling, setCancelling] = useState<OutboxRow | null>(null);
+  const [pin, setPin] = useState('');
+  const [pinError, setPinError] = useState('');
 
   const load = useCallback(async () => {
     const all = await db.outbox.where('companyId').equals(companyId).toArray().catch(async () => (await db.outbox.toArray()).filter((r) => r.companyId === companyId));
-    setRows(all.filter((r) => r.status !== 'done').sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+    setRows(all.filter((r) => r.status === 'pending' || r.status === 'rejected').sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   }, [companyId]);
   useEffect(() => { if (open) void load(); }, [open, load, pending]);
 
@@ -34,7 +45,20 @@ export function OutboxPanel() {
     show(`${TYPE[row.type]} devuelta a la cola para reintentar.`);
   };
 
+  const cancelTicket = async () => {
+    if (!cancelling) return;
+    if (!authorize(pin)) { setPinError('PIN de gerente incorrecto.'); return; }
+    const r = await cancelRejectedSale(cancelling.id, 'Gerente');
+    if (!r.ok) { setPinError('No se pudo cancelar el ticket.'); return; }
+    show('Ticket cancelado: inventario y turno revertidos.');
+    setCancelling(null); setPin(''); setPinError('');
+    await useShift.getState().load(companyId);
+    await useConnection.getState().refreshPending();
+    await load();
+  };
+
   return (
+    <>
     <SidePanel
       open={open} onClose={() => setOpen(false)} title="Sincronización" sub={online ? 'En línea' : 'Sin conexión: las operaciones se guardan en este equipo'}
       footer={<>
@@ -55,7 +79,10 @@ export function OutboxPanel() {
               <>
                 <div className="callout" role="alert"><Icon name="i-alert" /><p><strong>{r.rejection.message}</strong><br />{r.rejection.action}</p></div>
                 <div className="pending-item-foot"><span>La operación se conserva hasta resolverla.</span>
-                  <button className="pending-recover" onClick={() => fixAndRetry(r)}>{r.rejection.code === 'STOCK' ? 'Refrescar y reintentar' : 'Reintentar'}</button></div>
+                  <span className="pending-item-actions">
+                    {r.type === 'sale' && <button className="pending-delete" style={{ width: 'auto', padding: '0 8px' }} onClick={() => { setPin(''); setPinError(''); setCancelling(r); }}>Cancelar ticket</button>}
+                    <button className="pending-recover" onClick={() => fixAndRetry(r)}>{r.rejection.code === 'STOCK' ? 'Refrescar y reintentar' : 'Reintentar'}</button>
+                  </span></div>
               </>
             )}
           </div>
@@ -63,5 +90,18 @@ export function OutboxPanel() {
         {rows.length === 0 && <div className="pending-empty">Todo está sincronizado. No hay operaciones pendientes.</div>}
       </div>
     </SidePanel>
+    <Modal
+      open={cancelling !== null} onClose={() => setCancelling(null)} title="Cancelar ticket rechazado" sub="Se revierte el inventario y el turno; la operación queda resuelta."
+      footer={<>
+        <button className="btn btn-outline" onClick={() => setCancelling(null)}>Volver</button>
+        <button className="btn btn-primary" id="confirmCancelTicket" onClick={cancelTicket}>Cancelar ticket</button>
+      </>}
+    >
+      <label className="field"><span>PIN de gerente</span>
+        <input className="text-input pin-input" id="cancelTicketPin" type="password" inputMode="numeric" maxLength={4} placeholder="••••" autoComplete="off" value={pin} onChange={(e) => { setPin(e.target.value); setPinError(''); }} />
+      </label>
+      {pinError && <p className="login-message" role="alert">{pinError}</p>}
+    </Modal>
+    </>
   );
 }

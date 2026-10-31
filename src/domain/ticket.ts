@@ -12,7 +12,7 @@ export interface TicketInput {
   folio: string;
   date: Date;
   customerName: string;
-  lines: Array<{ name: string; qty: number; unitPrice: number }>;
+  lines: Array<{ name: string; qty: number; unitPrice: number; discount?: number }>;
   payments: Tender[];
   change: number;
 }
@@ -46,7 +46,7 @@ const dateFmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle
 
 /** Ticket térmico de 80 mm / 48 columnas (AGENTS.md §8.5). */
 export function renderTicket(t: TicketInput): string[] {
-  const total = t.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+  const total = t.lines.reduce((s, l) => s + l.qty * l.unitPrice - (l.discount ?? 0), 0);
   const { iva } = splitIva(total);
   const out: string[] = [
     ...center(t.legalName), ...center('RFC ' + t.rfc), ...center(t.branchName), rule(),
@@ -57,6 +57,7 @@ export function renderTicket(t: TicketInput): string[] {
   for (const l of t.lines) {
     out.push(...wrap(l.name));
     out.push(row(`  ${l.qty} x ${formatMoney(l.unitPrice)}`, formatMoney(l.qty * l.unitPrice)));
+    if (l.discount) out.push(row('  Descuento promoción', `-${formatMoney(l.discount)}`));
   }
   out.push(rule(), row('IVA 16% incluido', formatMoney(iva)), row('TOTAL', formatMoney(total)));
   for (const p of t.payments.filter((x) => x.amount > 0)) out.push(row(METHOD_LABEL[p.method], formatMoney(p.amount)));

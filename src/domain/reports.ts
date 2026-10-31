@@ -1,4 +1,5 @@
 import { splitIva } from './money';
+import { lineRefund, netTotal } from './returns';
 
 export interface ReportSale {
   id: string;
@@ -9,7 +10,7 @@ export interface ReportSale {
   method: 'cash' | 'card' | 'transfer' | 'mixed' | 'credit';
   status: string;
   payments?: Array<{ method: 'cash' | 'card' | 'transfer'; amount: number }>;
-  lines: Array<{ productId: string; name: string; qty: number; price: number }>;
+  lines: Array<{ productId: string; name: string; qty: number; price: number; returned?: number; discount?: number }>;
 }
 
 /** Día local (YYYY-MM-DD) de una marca de tiempo ISO. */
@@ -23,7 +24,7 @@ const active = <T extends ReportSale>(sales: T[]) => sales.filter((s) => s.statu
 
 export function summarize(sales: ReportSale[]) {
   const ok = active(sales);
-  const total = ok.reduce((s, x) => s + x.total, 0);
+  const total = ok.reduce((s, x) => s + netTotal({ total: x.total, lines: x.lines.map((l) => ({ ...l, returned: l.returned ?? 0 })) }), 0);
   const tickets = ok.length;
   return {
     total, tickets, average: tickets ? Math.round(total / tickets) : 0, iva: splitIva(total).iva,
@@ -51,8 +52,10 @@ export function topProducts(sales: ReportSale[], n: number): Array<{ name: strin
     for (const l of s.lines) {
       if (!l.productId) continue;
       const row = map.get(l.productId) ?? { name: l.name, units: 0, revenue: 0 };
-      row.units += l.qty;
-      row.revenue += l.qty * l.price;
+      const ret = l.returned ?? 0;
+      const refunded = ret > 0 ? lineRefund({ ...l, returned: 0 }, ret) : 0;
+      row.units += l.qty - ret;
+      row.revenue += l.qty * l.price - (l.discount ?? 0) - refunded;
       map.set(l.productId, row);
     }
   }

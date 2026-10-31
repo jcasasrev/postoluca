@@ -65,7 +65,7 @@ export function PayModal({ open, onClose, onDone }: { open: boolean; onClose(): 
     const ticket = renderTicket({
       legalName: ctx.company.legal, rfc: ctx.company.rfc, branchName: ctx.branch?.name ?? '', register: ctx.branch?.register ?? '',
       cashier: ctx.user.name, folio: r.sale.id, date: new Date(r.sale.createdAt), customerName: r.sale.customerName,
-      lines: r.sale.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.price })), payments: r.sale.payments ?? [], change: r.change
+      lines: r.sale.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.price, discount: l.discount })), payments: r.sale.payments ?? [], change: r.change
     });
     const print = await printer.print(ticket);
     await useShift.getState().load(ctx.companyId);

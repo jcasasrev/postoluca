@@ -1,4 +1,6 @@
 import { ulid } from 'ulid';
+import { atomic } from './tx';
+import { enqueue } from './outbox';
 import { countTotal, expectedCash } from '../domain/cash';
 import { repos } from './repositories';
 import type { BranchKey, Shift } from './types';
@@ -44,7 +46,7 @@ export async function saveCounts(companyId: string, branch: BranchKey, counts: n
 }
 
 /** Corte Z: cierra el turno. Una diferencia en el arqueo exige autorización; los borradores no bloquean el cierre. */
-export async function cutZ(
+async function cutZTx(
   companyId: string, branch: BranchKey, opts: { authorizedBy?: string }
 ): Promise<{ ok: true; counted: number; expected: number; difference: number } | { ok: false; reason: ShiftError }> {
   const s = await repos.shift.get(companyId, branch);
@@ -61,7 +63,7 @@ export async function cutZ(
   return { ok: true, counted, expected, difference };
 }
 
-export async function openShift(
+async function openShiftTx(
   companyId: string, branch: BranchKey, fund: number
 ): Promise<{ ok: true } | { ok: false; reason: ShiftError }> {
   const s = await repos.shift.get(companyId, branch);
@@ -77,7 +79,7 @@ export async function openShift(
   return { ok: true };
 }
 
-export async function recordMovement(
+async function recordMovementTx(
   companyId: string, branch: BranchKey,
   m: { kind: 'in' | 'out'; amount: number; reason: string; authorizedBy: string }
 ): Promise<{ ok: true } | { ok: false; reason: ShiftError }> {
@@ -98,3 +100,19 @@ export async function recordMovement(
   });
   return { ok: true };
 }
+
+export const cutZ = (...a: Parameters<typeof cutZTx>) => atomic(async () => {
+  const r = await cutZTx(...a);
+  if (r.ok) await enqueue({ type: 'shift', companyId: a[0], payload: { action: 'cutZ', branch: a[1], counted: r.counted, expected: r.expected, difference: r.difference } });
+  return r;
+});
+export const openShift = (...a: Parameters<typeof openShiftTx>) => atomic(async () => {
+  const r = await openShiftTx(...a);
+  if (r.ok) await enqueue({ type: 'shift', companyId: a[0], payload: { action: 'open', branch: a[1], fund: a[2] } });
+  return r;
+});
+export const recordMovement = (...a: Parameters<typeof recordMovementTx>) => atomic(async () => {
+  const r = await recordMovementTx(...a);
+  if (r.ok) await enqueue({ type: 'cash', companyId: a[0], payload: { branch: a[1], ...a[2] } });
+  return r;
+});

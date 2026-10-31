@@ -10,6 +10,7 @@ import { useShift } from '../../stores/shift';
 import { useToast, useUi } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useGuard } from '../../ui/useGuard';
 import { useSaleContext } from '../venta/useSaleContext';
 
 const dateFmt = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' });
@@ -174,7 +175,7 @@ function PaymentModal({ target, accounts, onClose, onDone }: { target: Account |
   const totalBalance = chosen.reduce((s, a) => s + a.balance, 0);
   const canSave = chosen.length > 0 && cents > 0 && unapplied === 0;
 
-  const save = async () => {
+  const [save, saving] = useGuard(async () => {
     const r = await registerPayment({
       companyId: ctx.companyId, branch: ctx.branchKey, cashier: ctx.user.name,
       targets: chosen.map((a) => ({ kind: a.kind, id: a.id })), amount: cents, method, note
@@ -186,14 +187,14 @@ function PaymentModal({ target, accounts, onClose, onDone }: { target: Account |
     show(`Pago registrado: ${r.payments.map((p) => p.id).join(', ')}.`);
     await onDone();
     onClose();
-  };
+  });
 
   return (
     <Modal
       open={open} onClose={onClose} title="Registrar pago" sub="Aplica un pago a una o varias cuentas del cliente" className="payment-modal"
       footer={<>
         <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
-        <button className="btn btn-primary" id="confirmAccountPayment" disabled={!canSave} onClick={save}>Registrar pago</button>
+        <button className="btn btn-primary" id="confirmAccountPayment" disabled={!canSave || saving} onClick={save}>Registrar pago</button>
       </>}
     >
       <div className="form-grid payment-form-top">

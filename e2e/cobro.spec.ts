@@ -24,7 +24,7 @@ test('efectivo suficiente cobra, calcula cambio, imprime y vacía el ticket', as
   await expect(page.locator('.ticket-preview')).toContainText('Este ticket no es un CFDI');
   await page.click('#successNewSaleBtn');
   await expect(page.locator('.ticket-empty')).toBeVisible();
-  await expect(page.locator('.ticket-folio')).toHaveText('T-000802');
+  await expect(page.locator('.ticket-folio')).toHaveText('T2-000802');
 });
 
 test('pago mixto que no suma el total no se puede confirmar', async ({ page }) => {

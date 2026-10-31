@@ -1,4 +1,6 @@
 import { ulid } from 'ulid';
+import { atomic } from './tx';
+import { enqueue } from './outbox';
 import { transferReceivedFor, type ReceptionGuide } from '../domain/transfers';
 import { db } from './db';
 import { repos } from './repositories';
@@ -20,7 +22,7 @@ export type RequestTransferResult =
   | { ok: false; reason: 'empty' | 'same_warehouse' };
 
 /** Pedido de mercancía entre almacenes de la misma empresa (solicitud → surtido → tránsito → recepción). */
-export async function requestTransfer(input: RequestTransferInput): Promise<RequestTransferResult> {
+async function requestTransferTx(input: RequestTransferInput): Promise<RequestTransferResult> {
   const lines = input.lines.filter((l) => l.requested > 0);
   if (!lines.length) return { ok: false, reason: 'empty' };
   if (input.requester === input.supplier) return { ok: false, reason: 'same_warehouse' };
@@ -49,7 +51,7 @@ export type FulfillResult =
   | { ok: false; reason: 'stock'; productId: string };
 
 /** Surte el pedido: genera la guía de traslado, descuenta la surtidora y deja la mercancía en tránsito. */
-export async function fulfillTransfer(input: FulfillInput): Promise<FulfillResult> {
+async function fulfillTransferTx(input: FulfillInput): Promise<FulfillResult> {
   const t = await repos.transfer.byId(input.companyId, input.id);
   if (!t) return { ok: false, reason: 'not_found' };
   if (t.transferGuide) return { ok: false, reason: 'already_shipped' };
@@ -95,7 +97,7 @@ export type ReceiveResult =
   | { ok: false; reason: 'not_found' | 'not_shipped' | 'invalid' };
 
 /** Registra una guía de recepción (puede ser parcial); lo no recibido queda pendiente en la misma guía de traslado. */
-export async function receiveTransfer(input: ReceiveInput): Promise<ReceiveResult> {
+async function receiveTransferTx(input: ReceiveInput): Promise<ReceiveResult> {
   const t = await repos.transfer.byId(input.companyId, input.id);
   if (!t) return { ok: false, reason: 'not_found' };
   if (!t.transferGuide) return { ok: false, reason: 'not_shipped' };
@@ -134,7 +136,7 @@ export interface AdjustInput {
 export type AdjustResult = { ok: true } | { ok: false; reason: 'reason_required' | 'authorization_required' | 'not_found' | 'negative' | 'invalid' };
 
 /** Ajuste de inventario con motivo y autorización; el stock negativo se bloquea y todo ajuste queda auditado. */
-export async function adjustInventory(input: AdjustInput): Promise<AdjustResult> {
+async function adjustInventoryTx(input: AdjustInput): Promise<AdjustResult> {
   if (!input.reason.trim()) return { ok: false, reason: 'reason_required' };
   if (!input.authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
   if (!input.delta) return { ok: false, reason: 'invalid' };
@@ -149,3 +151,24 @@ export async function adjustInventory(input: AdjustInput): Promise<AdjustResult>
   });
   return { ok: true };
 }
+
+export const requestTransfer = (...a: Parameters<typeof requestTransferTx>) => atomic(async () => {
+  const r = await requestTransferTx(...a);
+  if (r.ok) await enqueue({ type: 'transfer', companyId: a[0].companyId, payload: { action: 'request', id: r.transfer.id } });
+  return r;
+});
+export const fulfillTransfer = (...a: Parameters<typeof fulfillTransferTx>) => atomic(async () => {
+  const r = await fulfillTransferTx(...a);
+  if (r.ok) await enqueue({ type: 'transfer', companyId: a[0].companyId, payload: { action: 'fulfill', id: r.transfer.id } });
+  return r;
+});
+export const receiveTransfer = (...a: Parameters<typeof receiveTransferTx>) => atomic(async () => {
+  const r = await receiveTransferTx(...a);
+  if (r.ok) await enqueue({ type: 'transfer', companyId: a[0].companyId, payload: { action: 'receive', id: r.transfer.id, guide: r.guide.id } });
+  return r;
+});
+export const adjustInventory = (...a: Parameters<typeof adjustInventoryTx>) => atomic(async () => {
+  const r = await adjustInventoryTx(...a);
+  if (r.ok) await enqueue({ type: 'inventory', companyId: a[0].companyId, payload: { productId: a[0].productId, delta: a[0].delta, reason: a[0].reason } });
+  return r;
+});

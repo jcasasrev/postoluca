@@ -10,6 +10,7 @@ import { useShift } from '../../stores/shift';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useGuard } from '../../ui/useGuard';
 import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
@@ -41,7 +42,7 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
   const noPermission = !can(ctx.user.role, 'sell_on_credit');
   const needsPin = noPermission || denied === 'limit' || denied === 'overdue';
 
-  const confirm = async () => {
+  const [confirm, confirming] = useGuard(async () => {
     const pinOk = pin ? authorize(pin) : false;
     if (needsPin && !pinOk && (noPermission || (denied && !can(ctx.user.role, denied === 'limit' ? 'exceed_credit' : 'unlock_credit')))) {
       setDenied(denied ?? 'limit');
@@ -59,7 +60,7 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
     show(`Venta ${r.sale.id} a crédito guardada para ${r.customer.name}.`);
     onDone();
     onClose();
-  };
+  });
 
   return (
     <Modal
@@ -68,7 +69,7 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
         <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
         {customerId === 'public' || !hasCredit
           ? <button className="btn btn-primary" onClick={() => { onClose(); onPickCustomer(); }}>Elegir cliente</button>
-          : <button className="btn btn-primary" id="confirmCredit" onClick={confirm}>Guardar venta a crédito</button>}
+          : <button className="btn btn-primary" id="confirmCredit" disabled={confirming} onClick={confirm}>Guardar venta a crédito</button>}
       </>}
     >
       <div className="credit-customer">

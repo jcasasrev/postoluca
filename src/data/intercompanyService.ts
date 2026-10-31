@@ -1,4 +1,5 @@
 import { mapProduct, type IcOp } from '../domain/intercompany';
+import { atomic } from './tx';
 import { useConnection } from '../stores/connection';
 import { db } from './db';
 import { enqueue } from './outbox';
@@ -26,7 +27,7 @@ export type CreateOpResult =
   | { ok: false; reason: 'unmapped' | 'not_found'; productId: string };
 
 /** Venta intercompany: la emite la empresa vendedora con su lista de precios; requiere autorización. */
-export async function createOp(input: CreateOpInput): Promise<CreateOpResult> {
+async function createOpTx(input: CreateOpInput): Promise<CreateOpResult> {
   const wanted = input.lines.filter((l) => l.qty > 0);
   if (!wanted.length) return { ok: false, reason: 'empty' };
   if (input.sellerId === input.buyerId) return { ok: false, reason: 'same_company' };
@@ -59,7 +60,7 @@ export type IcResult =
   | { ok: false; reason: 'stock'; productId: string };
 
 /** Timbra el CFDI (con Carta Porte), surte desde el vendedor y deja la mercancía en tránsito. */
-export async function issueCfdi(opId: string): Promise<IcResult> {
+async function issueCfdiTx(opId: string): Promise<IcResult> {
   if (!online()) return { ok: false, reason: 'offline' };
   const op = await repos.intercompany.byId(opId);
   if (!op) return { ok: false, reason: 'not_found' };
@@ -74,12 +75,12 @@ export async function issueCfdi(opId: string): Promise<IcResult> {
     cfdi: { uuid: fakeUuid(), cartaPorte: true, issuedAt: new Date().toISOString() }
   };
   await repos.intercompany.save(updated);
-  await enqueue({ type: 'sale', companyId: op.sellerId, payload: { intercompany: op.id } });
+  await enqueue({ type: 'intercompany', companyId: op.sellerId, payload: { intercompany: op.id } });
   return { ok: true, op: updated };
 }
 
 /** Recepción (parcial permitida): el inventario del comprador sube con el producto equivalente mapeado. */
-export async function receiveOp(opId: string, received: Record<string, number>, receivedBy: string): Promise<IcResult> {
+async function receiveOpTx(opId: string, received: Record<string, number>, receivedBy: string): Promise<IcResult> {
   if (!online()) return { ok: false, reason: 'offline' };
   const op = await repos.intercompany.byId(opId);
   if (!op) return { ok: false, reason: 'not_found' };
@@ -101,6 +102,10 @@ export async function receiveOp(opId: string, received: Record<string, number>, 
   const complete = lines.every((l) => l.received === l.shipped);
   const updated: IcOp = { ...op, lines, status: complete ? 'recibida' : 'en_transito' };
   await repos.intercompany.save(updated);
-  await enqueue({ type: 'sale', companyId: op.buyerId, payload: { intercompany: op.id, receivedBy } });
+  await enqueue({ type: 'intercompany', companyId: op.buyerId, payload: { intercompany: op.id, receivedBy } });
   return { ok: true, op: updated };
 }
+
+export const createOp = (...a: Parameters<typeof createOpTx>) => atomic(() => createOpTx(...a));
+export const issueCfdi = (...a: Parameters<typeof issueCfdiTx>) => atomic(() => issueCfdiTx(...a));
+export const receiveOp = (...a: Parameters<typeof receiveOpTx>) => atomic(() => receiveOpTx(...a));

@@ -7,6 +7,7 @@ import { useSession } from '../../stores/session';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useGuard } from '../../ui/useGuard';
 import { useSaleContext } from '../venta/useSaleContext';
 
 export function CloseShiftModal({ open, onClose, onClosed }: { open: boolean; onClose(): void; onClosed(): void }) {
@@ -18,27 +19,29 @@ export function CloseShiftModal({ open, onClose, onClosed }: { open: boolean; on
   const shift = ctx.shift;
 
   useEffect(() => { if (open) { setPin(''); setError(''); } }, [open]);
-  if (!shift) return null;
-
-  const counted = countTotal(shift.counts);
-  const diff = cashDifference(counted, expectedCash(shift));
-
-  const confirm = async () => {
-    if (diff !== 0 && !authorize(pin)) { setError('PIN de gerente incorrecto.'); return; }
-    const r = await cutZ(ctx.companyId, ctx.branchKey, { authorizedBy: diff !== 0 ? 'Gerente' : undefined });
+  const [confirm, confirming] = useGuard(async () => {
+    if (!shift) return;
+    const needsAuth = cashDifference(countTotal(shift.counts), expectedCash(shift)) !== 0;
+    if (needsAuth && !authorize(pin)) { setError('PIN de gerente incorrecto.'); return; }
+    const r = await cutZ(ctx.companyId, ctx.branchKey, { authorizedBy: needsAuth ? 'Gerente' : undefined });
     if (!r.ok) { setError('No se pudo cerrar el turno.'); return; }
     await printer.print([`CORTE Z - Turno ${shift.number}`, `Contado: ${formatMoney(r.counted)}`, `Esperado: ${formatMoney(r.expected)}`, `Diferencia: ${formatMoney(r.difference)}`]);
     show(`Turno ${shift.number} cerrado. Corte Z emitido.`);
     onClosed();
     onClose();
-  };
+  });
+
+  if (!shift) return null;
+
+  const counted = countTotal(shift.counts);
+  const diff = cashDifference(counted, expectedCash(shift));
 
   return (
     <Modal
       open={open} onClose={onClose} title="Cerrar turno" sub={`Corte Z de ${ctx.branch?.register}. El cierre no se puede deshacer.`}
       footer={<>
         <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
-        <button className="btn btn-primary" id="confirmCloseShift" onClick={confirm}>Generar corte Z</button>
+        <button className="btn btn-primary" id="confirmCloseShift" disabled={confirming} onClick={confirm}>Generar corte Z</button>
       </>}
     >
       <div className="close-summary">

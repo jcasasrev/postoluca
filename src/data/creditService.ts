@@ -1,11 +1,11 @@
 import { allocatePayment } from '../domain/allocation';
 import { canSellOnCredit } from '../domain/credit';
 import { minLayawayDeposit } from '../domain/layaway';
-import { allocateDiscount } from '../domain/promotions';
 import type { TenderMethod } from '../domain/payment';
 import type { CartLine } from '../domain/types';
 import { enqueue } from './outbox';
-import { priceCart } from './pricing';
+import { atomic } from './tx';
+import { priceCart, type PricedCart } from './pricing';
 import { repos } from './repositories';
 import type { BranchKey, Customer, Layaway, PayMethod, Payment, Sale, Shift } from './types';
 
@@ -51,9 +51,9 @@ async function isOverdue(companyId: string, customerId: string): Promise<boolean
   return (await openAccounts(companyId)).some((a) => a.kind === 'credit' && a.customerId === customerId && !!a.dueDate && a.dueDate < today());
 }
 
-function addCollected(shift: Shift, method: TenderMethod, amount: number): Shift {
+function addCollected(shift: Shift, method: TenderMethod, amount: number, asSale: boolean): Shift {
   return {
-    ...shift, salesTotal: shift.salesTotal + amount,
+    ...shift, salesTotal: shift.salesTotal + (asSale ? amount : 0),
     cashSales: shift.cashSales + (method === 'cash' ? amount : 0),
     cardSales: shift.cardSales + (method === 'card' ? amount : 0),
     transferSales: shift.transferSales + (method === 'transfer' ? amount : 0)
@@ -85,7 +85,7 @@ export type SellOnCreditResult =
   | { ok: false; reason: 'empty' | 'shift_closed' | 'no_credit' | 'overdue' | 'blocked' | 'limit' }
   | { ok: false; reason: 'stock'; productId: string; available: number };
 
-export async function sellOnCredit(input: SellOnCreditInput): Promise<SellOnCreditResult> {
+async function sellOnCreditTx(input: SellOnCreditInput, priced: PricedCart): Promise<SellOnCreditResult> {
   const { companyId, branch, lines } = input;
   if (!lines.length) return { ok: false, reason: 'empty' };
   const shift = await repos.shift.get(companyId, branch);
@@ -95,20 +95,20 @@ export async function sellOnCredit(input: SellOnCreditInput): Promise<SellOnCred
   if (customer.blocked && !input.authorizedUnlock) return { ok: false, reason: 'blocked' };
   const overdue = await isOverdue(companyId, customer.id);
   if (overdue && !input.authorizedUnlock) return { ok: false, reason: 'overdue' };
-  const priced = await priceCart(companyId, lines);
   const total = priced.total;
-  const shares = allocateDiscount(lines, priced.discount);
+  const shares = priced.shares;
   const check = canSellOnCredit({ limit: customer.creditLimit, balance: customer.balance, overdue: false, blocked: false }, total);
   if (!check.ok && !input.authorizedExcess) return { ok: false, reason: 'limit' };
   const problem = await stockProblem(input, lines, input.allowNoStock);
   if (problem) return { ok: false, reason: 'stock', ...problem };
 
   const products = await Promise.all(lines.map((l) => repos.product.byId(companyId, l.productId)));
+  if (products.some((p) => !p)) return { ok: false, reason: 'empty' };
   const folio = await repos.folio.next(companyId, branch, 'sale');
   const sale: Sale = {
     id: folio, companyId, branch, createdAt: new Date().toISOString(), customerId: customer.id, customerName: customer.name,
     rfc: customer.rfc, total, method: 'credit', methodLabel: customer.terms, status: 'Pendiente', shiftNumber: shift.number,
-    lines: lines.map((l, i) => ({ productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '', qty: l.qty, price: Math.round((l.qty * l.unitPrice - shares[i]) / l.qty), returned: 0 })),
+    lines: lines.map((l, i) => ({ productId: l.productId, name: products[i]?.name ?? l.productId, sku: products[i]?.sku ?? '', qty: l.qty, price: l.unitPrice, returned: 0, discount: shares[i] || undefined })),
     discount: priced.discount || undefined, creditPaid: 0, creditBalance: total, creditDue: addDays(termDays(customer.terms))
   };
   await repos.sale.save(sale);
@@ -143,7 +143,7 @@ export type CreateLayawayResult =
   | { ok: false; reason: 'deposit'; minimum: number }
   | { ok: false; reason: 'stock'; productId: string; available: number };
 
-export async function createLayaway(input: CreateLayawayInput): Promise<CreateLayawayResult> {
+async function createLayawayTx(input: CreateLayawayInput, priced: PricedCart): Promise<CreateLayawayResult> {
   const { companyId, branch, lines } = input;
   if (!lines.length) return { ok: false, reason: 'empty' };
   if (input.customerId === 'public') return { ok: false, reason: 'customer_required' };
@@ -153,9 +153,8 @@ export async function createLayaway(input: CreateLayawayInput): Promise<CreateLa
   if (!shift?.open) return { ok: false, reason: 'shift_closed' };
   const problem = await stockProblem(input, lines);
   if (problem) return { ok: false, reason: 'stock', ...problem };
-  const priced = await priceCart(companyId, lines);
   const total = priced.total;
-  const shares = allocateDiscount(lines, priced.discount);
+  const shares = priced.shares;
   const minimum = minLayawayDeposit(total);
   if (input.deposit < minimum) return { ok: false, reason: 'deposit', minimum };
   if (input.deposit > total) return { ok: false, reason: 'exceeds' };
@@ -172,7 +171,7 @@ export async function createLayaway(input: CreateLayawayInput): Promise<CreateLa
     const p = products.find((x) => x?.id === l.productId);
     if (p && !p.service) await repos.product.adjustStock(companyId, branch, p.id, -l.qty); // reserva de inventario
   }
-  await repos.shift.save(addCollected(shift, input.method, input.deposit));
+  await repos.shift.save(addCollected(shift, input.method, input.deposit, true));
   await enqueue({ type: 'payment', companyId, idempotencyKey: `layaway:${companyId}:${layaway.id}`, payload: { layawayId: layaway.id, deposit: input.deposit } });
   return { ok: true, layaway };
 }
@@ -190,7 +189,7 @@ export type RegisterPaymentResult =
   | { ok: true; payments: Payment[] }
   | { ok: false; reason: 'shift_closed' | 'invalid_amount' | 'not_found' | 'exceeds' };
 
-export async function registerPayment(input: RegisterPaymentInput): Promise<RegisterPaymentResult> {
+async function registerPaymentTx(input: RegisterPaymentInput): Promise<RegisterPaymentResult> {
   const { companyId, branch } = input;
   if (!(input.amount > 0)) return { ok: false, reason: 'invalid_amount' };
   const shift = await repos.shift.get(companyId, branch);
@@ -223,7 +222,18 @@ export async function registerPayment(input: RegisterPaymentInput): Promise<Regi
     await repos.payment.save(payment);
     payments.push(payment);
   }
-  await repos.shift.save(addCollected(shift, input.method, input.amount));
+  await repos.shift.save(addCollected(shift, input.method, input.amount, false)); // cobranza: el crédito/apartado ya contó como venta
   await enqueue({ type: 'payment', companyId, payload: { paymentIds: payments.map((p) => p.id), amount: input.amount } });
   return { ok: true, payments };
 }
+
+/** El precio con promociones se calcula antes de abrir la transacción: no necesita aislamiento y evita cerrarla en seco. */
+export const sellOnCredit = async (input: SellOnCreditInput) => {
+  const priced = await priceCart(input.companyId, input.lines);
+  return atomic(() => sellOnCreditTx(input, priced));
+};
+export const createLayaway = async (input: CreateLayawayInput) => {
+  const priced = await priceCart(input.companyId, input.lines);
+  return atomic(() => createLayawayTx(input, priced));
+};
+export const registerPayment = (input: RegisterPaymentInput) => atomic(() => registerPaymentTx(input));

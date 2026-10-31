@@ -1,5 +1,6 @@
 import { returnTotal, settleExchange, validateReturn, type ReturnRequest, type Settlement } from '../domain/returns';
 import { enqueue } from './outbox';
+import { atomic } from './tx';
 import { repos } from './repositories';
 import type { BranchKey, PayMethod, ReturnDoc } from './types';
 
@@ -23,7 +24,9 @@ export type RegisterReturnResult =
   | { ok: false; reason: 'stock'; productId: string };
 
 /** Registra una devolución (reembolso o cambio) con autorización; actualiza ticket, inventario y caja. */
-export async function registerReturn(input: RegisterReturnInput): Promise<RegisterReturnResult> {
+export const registerReturn = (input: RegisterReturnInput) => atomic(() => registerReturnTx(input));
+
+async function registerReturnTx(input: RegisterReturnInput): Promise<RegisterReturnResult> {
   const { companyId, branch } = input;
   const sale = await repos.sale.byId(companyId, input.saleId);
   if (!sale) return { ok: false, reason: 'not_found' };
@@ -44,11 +47,20 @@ export async function registerReturn(input: RegisterReturnInput): Promise<Regist
     ? settleExchange(returned, exchangeValue)
     : { kind: 'refund', amount: returned };
 
+  // Venta a crédito: lo devuelto primero baja la deuda del cliente; solo el excedente (lo ya pagado) sale por la forma elegida.
+  const creditApplied = sale.method === 'credit' && settlement.kind === 'refund' ? Math.min(settlement.amount, sale.creditBalance ?? 0) : 0;
+  const payout = settlement.kind === 'refund' ? settlement.amount - creditApplied : 0;
+  const cashRefund = payout > 0 && input.refundMethod === 'cash' ? payout : 0;
+  const collected = settlement.kind === 'collect' ? settlement.amount : 0;
   const shift = await repos.shift.get(companyId, branch);
-  const touchesCash = settlement.amount > 0 && (settlement.kind === 'collect' || input.refundMethod === 'cash');
-  if (touchesCash && !shift?.open) return { ok: false, reason: 'shift_closed' };
+  if ((cashRefund > 0 || collected > 0) && !shift?.open) return { ok: false, reason: 'shift_closed' };
 
   sale.lines = sale.lines.map((l) => ({ ...l, returned: l.returned + (asked.find((a) => a.productId === l.productId)?.qty ?? 0) }));
+  if (creditApplied > 0) {
+    sale.creditBalance = (sale.creditBalance ?? 0) - creditApplied;
+    const customer = await repos.customer.byId(companyId, sale.customerId);
+    if (customer) await repos.customer.save({ ...customer, balance: Math.max(0, customer.balance - creditApplied) });
+  }
   await repos.sale.save(sale);
 
   if (input.restock) {
@@ -62,19 +74,22 @@ export async function registerReturn(input: RegisterReturnInput): Promise<Regist
     if (p && !p.service) await repos.product.adjustStock(companyId, branch, e.productId, -e.qty);
   }
 
-  if (shift && touchesCash) {
-    await repos.shift.save(
-      settlement.kind === 'collect'
-        ? { ...shift, cashSales: shift.cashSales + settlement.amount }
-        : { ...shift, cashRefunds: shift.cashRefunds + settlement.amount }
-    );
+  if (shift && (cashRefund > 0 || collected > 0)) {
+    const m = input.refundMethod;
+    await repos.shift.save({
+      ...shift,
+      cashRefunds: shift.cashRefunds + cashRefund,
+      cashSales: shift.cashSales + (collected > 0 && m !== 'card' && m !== 'transfer' ? collected : 0),
+      cardSales: shift.cardSales + (collected > 0 && m === 'card' ? collected : 0),
+      transferSales: shift.transferSales + (collected > 0 && m === 'transfer' ? collected : 0)
+    });
   }
 
   const doc: ReturnDoc = {
     id: await repos.folio.next(companyId, branch, 'return'), companyId, branch, saleId: sale.id,
     createdAt: new Date().toISOString(), lines: asked, reason: input.reason, resolution: input.resolution,
     refundMethod: input.refundMethod, total: returned, creditNoteRequired: sale.status === 'Facturado',
-    authorizedBy: input.authorizedBy, exchange, settlement, restock: input.restock
+    authorizedBy: input.authorizedBy, exchange, settlement, restock: input.restock, creditApplied: creditApplied || undefined
   };
   await repos.return.save(doc);
   await enqueue({ type: 'return', companyId, idempotencyKey: `return:${companyId}:${doc.id}`, payload: { returnId: doc.id, saleId: sale.id } });

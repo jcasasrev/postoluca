@@ -1,5 +1,7 @@
 import { eligibleForGlobal, globalInvoiceHeader } from '../domain/invoicing';
+import { atomic } from './tx';
 import { dayKey, filterSales } from '../domain/reports';
+import { netTotal } from '../domain/returns';
 import { useConnection } from '../stores/connection';
 import { enqueue } from './outbox';
 import { repos } from './repositories';
@@ -26,7 +28,7 @@ export type IndividualResult =
   | { ok: true; doc: InvoiceDoc }
   | { ok: false; reason: 'offline' | 'invalid_rfc' | 'cfdi_use_required' | 'email_required' | 'not_found' | 'not_invoiceable' };
 
-export async function invoiceIndividual(input: IndividualInput): Promise<IndividualResult> {
+async function invoiceIndividualTx(input: IndividualInput): Promise<IndividualResult> {
   if (!online()) return { ok: false, reason: 'offline' };
   const rfc = input.rfc.trim().toUpperCase();
   if (!RFC.test(rfc)) return { ok: false, reason: 'invalid_rfc' };
@@ -34,11 +36,11 @@ export async function invoiceIndividual(input: IndividualInput): Promise<Individ
   if (!/^\S+@\S+\.\S+$/.test(input.email)) return { ok: false, reason: 'email_required' };
   const sale = await repos.sale.byId(input.companyId, input.saleId);
   if (!sale) return { ok: false, reason: 'not_found' };
-  if (sale.status !== 'Pendiente') return { ok: false, reason: 'not_invoiceable' };
+  if (sale.status !== 'Pendiente' || netTotal(sale) <= 0) return { ok: false, reason: 'not_invoiceable' };
 
   const doc: InvoiceDoc = {
     id: await repos.folio.next(input.companyId, input.branch, 'invoice'), companyId: input.companyId, branch: input.branch,
-    kind: 'individual', saleIds: [sale.id], uuid: fakeUuid(), total: sale.total, createdAt: new Date().toISOString(),
+    kind: 'individual', saleIds: [sale.id], uuid: fakeUuid(), total: netTotal(sale), createdAt: new Date().toISOString(),
     rfc, name: input.name, cfdiUse: input.cfdiUse, email: input.email
   };
   await repos.invoice.save(doc);
@@ -50,7 +52,7 @@ export async function invoiceIndividual(input: IndividualInput): Promise<Individ
 /** Tickets de público en general del día/sucursal que entrarían a la factura global. */
 export async function eligibleTickets(companyId: string, branch: BranchKey, day: string): Promise<Sale[]> {
   const sales = filterSales(await repos.sale.list(companyId), { companyId, branch, day });
-  return eligibleForGlobal(sales).filter((s) => s.customerId === 'public');
+  return eligibleForGlobal(sales).filter((s) => s.customerId === 'public' && netTotal(s) > 0);
 }
 
 export interface GlobalInput { companyId: string; branch: BranchKey; day: string; authorizedBy: string }
@@ -60,7 +62,7 @@ export type GlobalResult =
   | { ok: false; reason: 'offline' | 'authorization_required' | 'already_issued' | 'nothing_to_invoice' };
 
 /** Una sola factura global por empresa, sucursal y día. */
-export async function issueGlobal(input: GlobalInput): Promise<GlobalResult> {
+async function issueGlobalTx(input: GlobalInput): Promise<GlobalResult> {
   if (!online()) return { ok: false, reason: 'offline' };
   if (!input.authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
   const existing = (await repos.invoice.listByBranch(input.companyId, input.branch))
@@ -72,7 +74,7 @@ export async function issueGlobal(input: GlobalInput): Promise<GlobalResult> {
   const header = globalInvoiceHeader();
   const doc: InvoiceDoc = {
     id: await repos.folio.next(input.companyId, input.branch, 'invoice'), companyId: input.companyId, branch: input.branch,
-    kind: 'global', saleIds: tickets.map((t) => t.id), uuid: fakeUuid(), total: tickets.reduce((s, t) => s + t.total, 0),
+    kind: 'global', saleIds: tickets.map((t) => t.id), uuid: fakeUuid(), total: tickets.reduce((s, t) => s + netTotal(t), 0),
     createdAt: new Date().toISOString(), rfc: header.rfc, name: header.name, cfdiUse: header.cfdiUse, day: input.day
   };
   await repos.invoice.save(doc);
@@ -88,7 +90,7 @@ export type CancelResult =
   | { ok: false; reason: 'offline' | 'authorization_required' | 'not_found' | 'already_cancelled' };
 
 /** La cancelación se documenta con nota de crédito (CFDI de egreso) y libera los tickets. */
-export async function cancelInvoice(input: CancelInput): Promise<CancelResult> {
+async function cancelInvoiceTx(input: CancelInput): Promise<CancelResult> {
   if (!online()) return { ok: false, reason: 'offline' };
   if (!input.authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
   const doc = await repos.invoice.byId(input.companyId, input.invoiceId);
@@ -110,3 +112,11 @@ export async function cancelInvoice(input: CancelInput): Promise<CancelResult> {
 }
 
 export { dayKey };
+
+export const invoiceIndividual = (...a: Parameters<typeof invoiceIndividualTx>) => atomic(() => invoiceIndividualTx(...a));
+export const issueGlobal = (...a: Parameters<typeof issueGlobalTx>) => atomic(() => issueGlobalTx(...a));
+export const cancelInvoice = (...a: Parameters<typeof cancelInvoiceTx>) => atomic(async () => {
+  const r = await cancelInvoiceTx(...a);
+  if (r.ok) await enqueue({ type: 'invoice', companyId: a[0].companyId, payload: { action: 'cancel', invoiceId: a[0].invoiceId, creditNote: r.creditNote.id } });
+  return r;
+});

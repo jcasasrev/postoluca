@@ -10,6 +10,7 @@ import { useShift } from '../../stores/shift';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
+import { useGuard } from '../../ui/useGuard';
 import { useSaleContext } from '../venta/useSaleContext';
 
 const timeFmt = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -85,7 +86,7 @@ export function Devoluciones() {
     setSuccess(null);
   };
 
-  const confirm = async () => {
+  const [confirm, confirming] = useGuard(async () => {
     if (!sale) return;
     if (!authorize(pin)) { setPinError('PIN de gerente incorrecto.'); return; }
     const r = await registerReturn({
@@ -104,7 +105,7 @@ export function Devoluciones() {
     setSaleId(null);
     await load();
     await useShift.getState().load(ctx.companyId);
-  };
+  });
 
   const exchangeMatches = products.filter((p) => !p.service && (!exchangeQuery || norm(`${p.name} ${p.sku}`).includes(norm(exchangeQuery))));
   const label = resolution === 'exchange'
@@ -289,7 +290,7 @@ export function Devoluciones() {
         open={authOpen} onClose={() => setAuthOpen(false)} title="Autorizar devolución" sub={`${sale?.id ?? ''}, ${formatMoney(returned)}`}
         footer={<>
           <button className="btn btn-outline" onClick={() => setAuthOpen(false)}>Cancelar</button>
-          <button className="btn btn-primary" id="confirmReturnAuth" onClick={confirm}>Registrar devolución</button>
+          <button className="btn btn-primary" id="confirmReturnAuth" disabled={confirming} onClick={confirm}>Registrar devolución</button>
         </>}
       >
         <div className="return-auth-summary">

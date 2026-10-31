@@ -27,7 +27,7 @@ export interface Customer {
   creditLimit: number | null; terms: string; balance: number; blocked?: boolean; overdue?: boolean;
 }
 
-export interface SaleLine { productId: string; name: string; sku: string; qty: number; price: number; returned: number }
+export interface SaleLine { productId: string; name: string; sku: string; qty: number; price: number; returned: number; discount?: number }
 
 export interface Sale {
   id: string; companyId: string; branch: BranchKey; createdAt: string; customerId: string;
@@ -59,7 +59,7 @@ export interface ReturnDoc {
   lines: Array<{ productId: string; qty: number }>; reason: string; resolution: 'refund' | 'exchange';
   refundMethod: PayMethod; total: number; creditNoteRequired: boolean; authorizedBy: string;
   exchange?: Array<{ productId: string; qty: number }>;
-  settlement?: { kind: 'refund' | 'collect' | 'even'; amount: number }; restock?: boolean;
+  settlement?: { kind: 'refund' | 'collect' | 'even'; amount: number }; restock?: boolean; creditApplied?: number;
 }
 
 export interface Layaway {

@@ -48,6 +48,16 @@ test('el rechazo por stock del sistema actual se muestra con su acción y nunca 
   await expect(panel.locator('#outboxPending')).toHaveText('1');
   await page.click('#syncPanelBtn');
   await expect(panel.locator('#outboxRejected')).toHaveText('1'); // sigue en la cola: nada se pierde en silencio
+
+  // La única salida es resolverla de forma explícita: cancelar el ticket con PIN revierte inventario y turno.
+  await panel.getByRole('button', { name: 'Cancelar ticket' }).click();
+  await page.fill('#cancelTicketPin', '0000');
+  await page.click('#confirmCancelTicket');
+  await expect(page.getByText('PIN de gerente incorrecto')).toBeVisible();
+  await page.fill('#cancelTicketPin', '1234');
+  await page.click('#confirmCancelTicket');
+  await expect(page.locator('.toast').last()).toContainText('Ticket cancelado');
+  await expect(panel.locator('#outboxRejected')).toHaveText('0');
 });
 
 test('el panel de sincronización muestra la cola de la empresa activa', async ({ page }) => {

@@ -19,7 +19,9 @@ async function format(companyId: string, branch: BranchKey, type: FolioType, con
   const key = `${companyId}:${scope}:${type}`;
   const row = (await db.folios.get(key)) ?? { key, next: 1 };
   if (consume) await db.folios.put({ key, next: row.next + 1 });
-  const serie = type === 'sale' ? company.serie : type === 'invoice' ? company.invoiceSerie : SERIES[type];
+  // Cada sucursal tiene su propia serie para que sus ids no choquen en [empresa+id] (series pre-particionadas, AGENTS.md §5.2).
+  const branchTag = scope === 'alterno' ? '2' : '';
+  const serie = (type === 'sale' ? company.serie : type === 'invoice' ? company.invoiceSerie : SERIES[type]) + branchTag;
   const pad = type === 'sale' || type === 'invoice' ? 6 : 4;
   return `${serie}-${String(row.next).padStart(pad, '0')}`;
 }

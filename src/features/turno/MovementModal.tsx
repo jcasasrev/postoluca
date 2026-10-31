@@ -5,6 +5,7 @@ import { toCents } from '../../domain/money';
 import { useSession } from '../../stores/session';
 import { useToast } from '../../stores/ui';
 import { Modal } from '../../ui/Modal';
+import { useGuard } from '../../ui/useGuard';
 import { useSaleContext } from '../venta/useSaleContext';
 
 const ERRORS = {
@@ -26,7 +27,7 @@ export function MovementModal({ open, onClose, onSaved }: { open: boolean; onClo
 
   useEffect(() => { if (open) { setKind('out'); setAmount(''); setReason(''); setPin(''); setError(''); } }, [open]);
 
-  const save = async () => {
+  const [save, saving] = useGuard(async () => {
     if (!privileged && !authorize(pin)) { setError('PIN de supervisor incorrecto.'); return; }
     if (!reason.trim()) { setError('Escribe el motivo del movimiento.'); return; }
     const r = await recordMovement(ctx.companyId, ctx.branchKey, {
@@ -36,14 +37,14 @@ export function MovementModal({ open, onClose, onSaved }: { open: boolean; onClo
     show(kind === 'out' ? 'Retiro registrado.' : 'Ingreso registrado.');
     onSaved();
     onClose();
-  };
+  });
 
   return (
     <Modal
       open={open} onClose={onClose} title="Movimiento de caja" sub="Retiros e ingresos de efectivo con autorización."
       footer={<>
         <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
-        <button className="btn btn-primary" id="saveMovement" onClick={save}>Registrar</button>
+        <button className="btn btn-primary" id="saveMovement" disabled={saving} onClick={save}>Registrar</button>
       </>}
     >
       <div className="return-resolution" role="group" aria-label="Tipo de movimiento">
