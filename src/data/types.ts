@@ -1,6 +1,7 @@
 import type { Product } from '../domain/types';
 import type { Transfer } from '../domain/transfers';
 import type { InvoiceStatus } from '../domain/invoicing';
+import type { Tender } from '../domain/payment';
 
 export type BranchKey = 'principal' | 'alterno';
 export type Warehouse = BranchKey | 'transit';
@@ -32,6 +33,7 @@ export interface Sale {
   customerName: string; rfc: string; total: number; method: PayMethod; methodLabel: string;
   status: InvoiceStatus; shiftNumber: number; lines: SaleLine[];
   creditPaid?: number; creditBalance?: number; creditDue?: string;
+  payments?: Tender[]; change?: number;
 }
 
 export interface Shift {

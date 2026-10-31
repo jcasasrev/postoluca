@@ -3,6 +3,7 @@ import { repos } from '../../data/repositories';
 import { useCart } from '../../stores/cart';
 import { useToast } from '../../stores/ui';
 import { Catalog } from './Catalog';
+import { PayModal } from './PayModal';
 import { CustomerModal } from './CustomerModal';
 import { PendingModal } from './PendingModal';
 import { TicketRail, type TicketActions } from './TicketRail';
@@ -12,7 +13,7 @@ export function Venta() {
   const ctx = useSaleContext();
   const show = useToast((s) => s.show);
   const { lines, park, clear } = useCart();
-  const [modal, setModal] = useState<'customer' | 'pending' | null>(null);
+  const [modal, setModal] = useState<'customer' | 'pending' | 'pay' | null>(null);
   const [folioKey, setFolioKey] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
 
@@ -30,7 +31,7 @@ export function Venta() {
   const newSale = useCallback(() => { clear(); setFolioKey((k) => k + 1); }, [clear]);
 
   const actions: TicketActions = {
-    onPay: () => show('El cobro se habilita en la siguiente etapa.', 'warn'),
+    onPay: () => setModal('pay'),
     onLayaway: () => show('Los apartados se habilitan en Pagos y cobranza.', 'warn'),
     onCredit: () => show('La venta a crédito se habilita en Pagos y cobranza.', 'warn'),
     onPark: parkSale,
@@ -56,6 +57,7 @@ export function Venta() {
       <Catalog focusSignal={folioKey} />
       <TicketRail actions={actions} folioKey={folioKey} pendingCount={pendingCount} />
       <CustomerModal open={modal === 'customer'} onClose={() => setModal(null)} />
+      <PayModal open={modal === 'pay'} onClose={() => setModal(null)} onDone={() => setFolioKey((k) => k + 1)} />
       <PendingModal open={modal === 'pending'} onClose={() => setModal(null)} onChanged={() => { void refreshPending(); setFolioKey((k) => k + 1); }} onNewSale={newSale} />
     </div>
   );

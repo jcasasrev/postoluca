@@ -1,0 +1,17 @@
+/* Estilos propios del POS React que el mockup no definía. */
+.ticket-preview {
+  margin: 14px 0 0;
+  padding: 12px;
+  max-height: 220px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: pre;
+  text-align: left;
+  color: var(--ink);
+  background: var(--ticket);
+  border: 1px dashed var(--ticket-line);
+  border-radius: var(--radius-s);
+}
+.live-dot.is-off { background: var(--red); }
