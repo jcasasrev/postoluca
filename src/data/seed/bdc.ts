@@ -1,6 +1,7 @@
 import type { Sale, SaleLine, SeedData } from '../types';
 import { customers, dateIn, daysAgo, emptyCounts, products, todayAt } from './helpers';
 
+
 const C = 'bdc';
 const line = (productId: string, name: string, sku: string, qty: number, price: number): SaleLine => ({
   productId, name, sku, qty, price, returned: 0
