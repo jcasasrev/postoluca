@@ -11,7 +11,7 @@ interface SalePayload {
   lines?: Array<{ productId: string; qty: number; stockBefore?: number; service?: boolean }>;
 }
 
-const REJECTIONS: Record<LegacyRejection['code'], LegacyRejection> = {
+export const REJECTIONS: Record<LegacyRejection['code'], LegacyRejection> = {
   STOCK: {
     code: 'STOCK',
     message: 'Existencias insuficientes en el sistema actual.',
