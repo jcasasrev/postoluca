@@ -23,6 +23,6 @@ export const posnbr = createPosnbr(api);
 /** Sucursal y bodega del backend que alimentan el catálogo (por ahora configuradas por entorno). */
 export const catalogSource = () => ({
   companyId: useCompany.getState().companyId,
-  kosu: import.meta.env.VITE_POS_KOSU ?? '100',
-  kobo: import.meta.env.VITE_POS_KOBO ?? '100'
+  kosu: import.meta.env.VITE_POS_KOSU ?? '101',
+  kobo: import.meta.env.VITE_POS_KOBO ?? '101'
 });
