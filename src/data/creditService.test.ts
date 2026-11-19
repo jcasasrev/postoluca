@@ -63,7 +63,8 @@ describe('createLayaway', () => {
     const stock = (await repos.product.byId('bdc', 'b6'))!.stock.principal;
     const shift = (await repos.shift.get('bdc', 'principal'))!;
     const r = await createLayaway({ ...base, customerId: 'c1', lines, deposit: 18900, method: 'cash', termDays: 90 });
-    expect(r.ok && r.layaway).toMatchObject({ id: 'AP-0003', total: 94500, deposit: 18900, balance: 75600, status: 'Activo' });
+    expect(r.ok && r.layaway).toMatchObject({ total: 94500, deposit: 18900, balance: 75600, status: 'Activo' });
+    expect(r.ok && r.layaway.id).toMatch(/^T-\d{6}$/); // folio de venta, ya no AP-
     expect((await repos.product.byId('bdc', 'b6'))!.stock.principal).toBe(stock - 1);
     expect((await repos.shift.get('bdc', 'principal'))!.cashSales).toBe(shift.cashSales + 18900);
   });
@@ -85,7 +86,7 @@ describe('registerPayment', () => {
   });
 
   it('al liquidar un apartado cambia a Liquidado', async () => {
-    await registerPayment({ ...base, targets: [{ kind: 'layaway', id: 'AP-0001' }], amount: 109000, method: 'card', note: '' });
+    await registerPayment({ ...base, targets: [{ kind: 'layaway', id: 'AP-0001' }], amount: 109000, method: 'card', bank: 'BBVA', note: '' });
     expect((await repos.layaway.byId('bdc', 'AP-0001'))!.status).toBe('Liquidado');
   });
 

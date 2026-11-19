@@ -1,0 +1,12 @@
+{
+  "name": "pos-print-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servicio local de impresión ESC/POS (75 mm) para el POS. Sin dependencias.",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=18" }
+}

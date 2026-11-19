@@ -14,7 +14,7 @@
 
 - Montos en **centavos** (entero), moneda MXN; precios con IVA 16 % incluido; IVA = `total - total/1.16`.
 - Tema naranja `#FF8000` (AGENTS.md §23); mismo layout del mockup; ticket en papel crema; fuentes Archivo, Archivo Narrow, Courier Prime.
-- Ticket térmico 80 mm / 48 columnas; el ticket no sustituye al CFDI.
+- Ticket térmico 75 mm (área 60 mm) / 40 columnas; el ticket no sustituye al CFDI.
 - Zona horaria America/Mexico_City; textos de UI en español (es-MX).
 - Todo repositorio recibe `companyId`; nunca se mezclan empresas (carrito, búsqueda, reportes).
 - `domain/` no importa React ni Dexie. `features/` solo importan `domain`, `stores`, `data/repositories`, `ui`.

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { sellOnCredit, termDays } from '../../data/creditService';
+import { printer } from '../../data/printer';
 import { repos } from '../../data/repositories';
+import { priceListLabel } from '../../domain/customerPricing';
+import { creditTicket } from './creditTickets';
 import type { Customer } from '../../data/types';
 import { can } from '../../domain/permissions';
 import { formatMoney } from '../../domain/money';
@@ -43,6 +46,11 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
   const needsPin = noPermission || denied === 'limit' || denied === 'overdue';
 
   const [confirm, confirming] = useGuard(async () => {
+    // Cada nota reconsulta al cliente: si su lista de precio cambió, se reprecia y se pide confirmar de nuevo.
+    if (customerId !== 'public' && await useCart.getState().syncPricing(ctx.companyId, true)) {
+      show('Los precios del cliente cambiaron. Revisa el total y confirma de nuevo.', 'warn');
+      return;
+    }
     const pinOk = pin ? authorize(pin) : false;
     if (needsPin && !pinOk && (noPermission || (denied && !can(ctx.user.role, denied === 'limit' ? 'exceed_credit' : 'unlock_credit')))) {
       setDenied(denied ?? 'limit');
@@ -51,13 +59,15 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
     }
     const authorized = pinOk || (denied === 'limit' && can(ctx.user.role, 'exceed_credit')) || (denied === 'overdue' && can(ctx.user.role, 'unlock_credit'));
     const r = await sellOnCredit({
-      companyId: ctx.companyId, branch: ctx.branchKey, cashier: ctx.user.name, customerId, lines,
+      companyId: ctx.companyId, branch: ctx.branchKey, cashier: ctx.user.name, cashierCode: ctx.user.username, customerId, lines,
       authorizedExcess: authorized, authorizedUnlock: authorized, allowNoStock: ctx.allowNoStock
     });
     if (!r.ok) { setDenied(r.reason); return; }
+    const listName = priceListLabel(useCart.getState().pricing).replace(/^Taller −/, 'taller ') || undefined;
+    const print = await printer.print(creditTicket(ctx, r.sale, r.customer.balance, listName)); // sin efectivo: no abre el cajón
     await useShift.getState().load(ctx.companyId);
     clear();
-    show(`Venta ${r.sale.id} a crédito guardada para ${r.customer.name}.`);
+    show(`Venta ${r.sale.id} a crédito guardada para ${r.customer.name}. ${print.ok ? 'Ticket impreso.' : print.queued ? 'Ticket en cola de impresión.' : `No se pudo imprimir: ${print.error ?? 'error'}`}`, print.ok ? undefined : 'warn');
     onDone();
     onClose();
   });

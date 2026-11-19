@@ -27,6 +27,11 @@ const MATRIX: Record<Permission, Role[]> = {
   adjust_inventory: ['admin', 'store_manager', 'warehouse', 'supervisor']
 };
 
+/** Claves de permiso del backend (`GET /permisos/:kous/:koop`). */
+export const PERMISO_PEDIDOS = 'ST000001'; // registrar pedidos internos a otra bodega
+/** Claves que se consultan al iniciar sesión (ampliable). */
+export const PERMISOS_SESION = [PERMISO_PEDIDOS] as const;
+
 export function can(role: Role, permission: Permission): boolean {
   return MATRIX[permission].includes(role);
 }

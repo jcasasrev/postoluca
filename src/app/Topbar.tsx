@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { printer } from '../data/printer';
+import { usePrinter, PRINTER_LABEL } from '../stores/printerStatus';
 import { useCompany } from '../stores/company';
 import { useConnection } from '../stores/connection';
 import { useSession } from '../stores/session';
-import { useUi, VIEW_TITLES } from '../stores/ui';
+import { useToast, useUi, VIEW_TITLES } from '../stores/ui';
 import { syncNow } from './sync';
 import { Icon } from '../ui/Icon';
 
@@ -17,6 +19,15 @@ export function Topbar({ onSession }: { onSession(): void }) {
   const { online, pending, setOnline } = useConnection();
   const [now, setNow] = useState(new Date());
   const [pop, setPop] = useState<'conn' | 'printer' | null>(null);
+  const prn = { ...usePrinter(), mode: printer.mode };
+  const show = useToast((st) => st.show);
+
+  useEffect(() => {
+    void prn.refresh();
+    const t = setInterval(() => void prn.refresh(), 15000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 10000);
@@ -60,13 +71,22 @@ export function Topbar({ onSession }: { onSession(): void }) {
         </div>
         <div className="status-wrap">
           <button className="status-pill" aria-expanded={pop === 'printer'} onClick={() => setPop(pop === 'printer' ? null : 'printer')}>
-            <span className="status-dot status-dot-ink" /><span>POS80</span>
+            <span className={'status-dot' + (prn.state === 'ready' ? '' : ' status-dot-warn')} /><span>{prn.printer?.split(' ')[0] ?? 'POS80'}</span>
           </button>
           {pop === 'printer' && (
             <div className="popover status-popover popover-right">
-              <p className="popover-title">Impresora POS80</p>
-              <p className="popover-text">Lista, 0 trabajos en cola. Papel 80 mm, 48 columnas. El cajón se abre con la venta en efectivo.</p>
-              <div className="popover-foot"><span className="ok-text"><span className="mini-dot" /> Sin errores</span></div>
+              <p className="popover-title">Impresora {prn.printer ?? 'POS80'}</p>
+              <p className="popover-text">
+                {PRINTER_LABEL[prn.state][0].toUpperCase() + PRINTER_LABEL[prn.state].slice(1)}, {prn.queued} {prn.queued === 1 ? 'trabajo' : 'trabajos'} en cola.
+                {prn.detail ? ` ${prn.detail}` : ''} Papel 75 mm (área imprimible 60 mm), 40 columnas. El cajón se abre con la venta en efectivo.
+              </p>
+              <div className="popover-foot">
+                {prn.state === 'ready'
+                  ? <span className="ok-text"><span className="mini-dot" /> Sin errores</span>
+                  : <span className="warn-text">Revisa la impresora o el servicio local</span>}
+                <button className="btn btn-outline btn-sm" onClick={() => void prn.retry().then((n) => show(n ? `${n} trabajo(s) impreso(s).` : 'Sin trabajos pendientes o impresora no disponible.', n ? undefined : 'warn'))}>Reintentar</button>
+                {prn.mode === 'service' && prn.state === 'ready' && <button className="btn btn-outline btn-sm" onClick={() => void printer.testPage().then((r) => show(r.ok ? 'Página de prueba enviada.' : `No se pudo imprimir: ${r.error ?? 'error'}`, r.ok ? undefined : 'warn'))}>Página de prueba</button>}
+              </div>
             </div>
           )}
         </div>

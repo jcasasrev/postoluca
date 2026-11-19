@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { repos } from '../../data/repositories';
 import { norm } from '../../data/seed/helpers';
 import { registerReturn } from '../../data/returnService';
+import { printer } from '../../data/printer';
+import { returnTickets } from './returnTickets';
 import type { PayMethod, ProductRecord, Sale } from '../../data/types';
 import { formatMoney } from '../../domain/money';
 import { returnTotal, settleExchange } from '../../domain/returns';
@@ -30,7 +32,7 @@ export function Devoluciones() {
   const [notFound, setNotFound] = useState(false);
   const [qty, setQty] = useState<number[]>([]);
   const [reason, setReason] = useState('defectuoso');
-  const [resolution, setResolution] = useState<'refund' | 'exchange'>('refund');
+  const [resolution, setResolution] = useState<'refund' | 'exchange' | 'credit'>('refund');
   const [refund, setRefund] = useState<PayMethod>('cash');
   const [restock, setRestock] = useState(true);
   const [exchange, setExchange] = useState<Record<string, number>>({});
@@ -38,7 +40,7 @@ export function Devoluciones() {
   const [authOpen, setAuthOpen] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState('');
-  const [success, setSuccess] = useState<{ title: string; text: string } | null>(null);
+  const [success, setSuccess] = useState<{ title: string; text: string; tickets?: { ret: string[]; sale?: string[] }; printed?: string } | null>(null);
 
   const load = useCallback(async () => {
     const list = await repos.sale.listByBranch(ctx.companyId, ctx.branchKey);
@@ -69,8 +71,9 @@ export function Devoluciones() {
   const exchangeLines = Object.entries(exchange).filter(([, q]) => q > 0).map(([id, q]) => ({ product: products.find((p) => p.id === id)!, qty: q }));
   const exchangeValue = exchangeLines.reduce((s, e) => s + e.product.price * e.qty, 0);
   const exchangePieces = exchangeLines.reduce((s, e) => s + e.qty, 0);
-  const settlement = resolution === 'exchange' ? settleExchange(returned, exchangeValue) : { kind: 'refund' as const, amount: returned };
-  const canSubmit = pieces > 0 && (resolution === 'refund' || exchangePieces > 0);
+  const settlement = resolution === 'exchange' ? settleExchange(returned, exchangeValue) : resolution === 'credit' ? { kind: 'even' as const, amount: 0 } : { kind: 'refund' as const, amount: returned };
+  const isPublic = !sale || sale.customerId === 'public';
+  const canSubmit = pieces > 0 && (resolution === 'refund' || (resolution === 'credit' && !isPublic) || (resolution === 'exchange' && exchangePieces > 0));
 
   const stepQty = (i: number, delta: number) => {
     if (!sale) return;
@@ -91,16 +94,24 @@ export function Devoluciones() {
     if (!authorize(pin)) { setPinError('PIN de gerente incorrecto.'); return; }
     const r = await registerReturn({
       companyId: ctx.companyId, branch: ctx.branchKey, saleId: sale.id, requested, reason, resolution,
-      refundMethod: refund, restock, authorizedBy: 'Gerente', exchange: exchangeLines.map((e) => ({ productId: e.product.id, qty: e.qty }))
+      refundMethod: refund, restock, authorizedBy: 'Gerente', cashier: ctx.user.name, cashierCode: ctx.user.username, exchange: exchangeLines.map((e) => ({ productId: e.product.id, qty: e.qty }))
     });
     if (!r.ok) {
       setPinError(r.reason === 'invalid' ? r.error : r.reason === 'shift_closed' ? 'Abre un turno para devolver en efectivo.' : r.reason === 'stock' ? 'Sin existencia para el cambio.' : 'No se pudo registrar.');
       return;
     }
     setAuthOpen(false); setPin(''); setPinError('');
+    // Se imprime la nota de crédito y, en un cambio, la venta del artículo nuevo; la cola de impresión no pierde ningún trabajo.
+    const tickets = returnTickets(ctx, r.doc, r.exchangeSale);
+    const drawer = r.settlement.kind !== 'even' && refund === 'cash' && !r.doc.credit;
+    const p1 = await printer.print(tickets.ret, { openDrawer: drawer });
+    const p2 = tickets.sale ? await printer.print(tickets.sale) : undefined;
+    const bad = [p1, p2].filter((p) => p && !p.ok);
+    const printed = bad.length ? (bad.some((p) => p?.queued) ? 'Impresora no disponible: el ticket quedó en cola.' : 'No se pudo imprimir; reimprime el ticket.') : 'Ticket impreso.';
     setSuccess({
-      title: `Devolución ${r.doc.id} registrada`,
-      text: (r.doc.creditNoteRequired ? 'Se generará nota de crédito. ' : '') + 'Queda en cola de sincronización.'
+      tickets, printed,
+      title: `Devolución ${r.doc.id} registrada${r.exchangeSale ? ` · venta ${r.exchangeSale.id}` : ''}`,
+      text: (r.doc.creditNoteRequired ? 'Se generará nota de crédito. ' : '') + (r.doc.credit ? `Saldo a favor ${formatMoney(r.doc.credit.remaining)} para ${r.doc.customer?.name ?? 'el cliente'}, vence ${r.doc.credit.expiresAt}. ` : '') + (r.exchangeSale ? `Cambio: se generó la venta ${r.exchangeSale.id} pagada con esta nota de crédito. ` : '') + 'Queda en cola de sincronización.'
     });
     setSaleId(null);
     await load();
@@ -110,7 +121,7 @@ export function Devoluciones() {
   const exchangeMatches = products.filter((p) => !p.service && (!exchangeQuery || norm(`${p.name} ${p.sku}`).includes(norm(exchangeQuery))));
   const label = resolution === 'exchange'
     ? (exchangePieces === 0 ? 'Sin mercancía de cambio' : settlement.kind === 'collect' ? 'Diferencia a cobrar' : settlement.kind === 'refund' ? 'Diferencia a devolver' : 'Cambio equivalente')
-    : 'Total a reembolsar';
+    : resolution === 'credit' ? 'Saldo a favor del cliente' : 'Total a reembolsar';
 
   return (
     <>
@@ -206,6 +217,7 @@ export function Devoluciones() {
                     <div className="return-resolution" role="group" aria-label="Tipo de resolución">
                       <button type="button" className={resolution === 'refund' ? 'is-active' : ''} onClick={() => setResolution('refund')}>Reembolso</button>
                       <button type="button" className={resolution === 'exchange' ? 'is-active' : ''} onClick={() => setResolution('exchange')}>Cambio de mercancía</button>
+                      <button type="button" className={resolution === 'credit' ? 'is-active' : ''} disabled={isPublic} title={isPublic ? 'Solo clientes identificados' : undefined} onClick={() => setResolution('credit')}>Saldo a favor</button>
                     </div>
                   </div>
 
@@ -250,7 +262,8 @@ export function Devoluciones() {
                     </div>
                   )}
 
-                  {(resolution === 'refund' || (exchangePieces > 0 && settlement.amount > 0)) && (
+                  {resolution === 'credit' && <p className="exchange-note">No sale dinero de caja: el monto queda como saldo a favor del cliente (vigencia de 30 días) y se aplica como pago de una nueva venta del mismo cliente.</p>}
+                  {(resolution === 'refund' || (resolution === 'exchange' && exchangePieces > 0 && settlement.amount > 0)) && (
                     <label className="field"><span>{resolution === 'refund' ? 'Forma de reembolso' : 'Forma de pago de la diferencia'}</span>
                       <select className="text-input" value={refund} onChange={(e) => setRefund(e.target.value as PayMethod)}>
                         <option value="cash">Efectivo</option><option value="card">Tarjeta</option><option value="transfer">Transferencia</option>
@@ -279,7 +292,11 @@ export function Devoluciones() {
           {success && (
             <div className="return-success" role="status">
               <span className="return-success-icon"><Icon name="i-check" /></span>
-              <div><strong id="returnSuccessTitle">{success.title}</strong><span>{success.text}</span></div>
+              <div><strong id="returnSuccessTitle">{success.title}</strong><span>{success.text}{success.printed}</span>
+                {success.tickets && <span className="return-success-actions">
+                  <button className="btn btn-outline" id="reprintReturn" onClick={() => void printer.print(success.tickets!.ret).then((p) => show(p.ok ? 'Devolución impresa.' : 'Impresora no disponible: quedó en cola.', p.ok ? undefined : 'warn'))}><Icon name="i-printer" />Reimprimir devolución</button>
+                  {success.tickets.sale && <button className="btn btn-outline" id="reprintExchangeSale" onClick={() => void printer.print(success.tickets!.sale!).then((p) => show(p.ok ? 'Venta impresa.' : 'Impresora no disponible: quedó en cola.', p.ok ? undefined : 'warn'))}><Icon name="i-printer" />Reimprimir venta</button>}
+                </span>}</div>
             </div>
           )}
           <div className="callout"><Icon name="i-info" /><p>Se permiten devoluciones parciales. Si el ticket está facturado, el CFDI se cancela o se sustituye con nota de crédito.</p></div>

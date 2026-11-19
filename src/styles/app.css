@@ -33,3 +33,7 @@
 .ok-text, .stat-meta.positive, .count-figure strong.is-ok, .doc-summary .is-ok strong, .reception-total strong.is-ok { color: var(--ok); }
 .movement-icon.in, .check-list svg { color: var(--ok); }
 .movement-icon.in { background: var(--ok-soft); }
+
+/* Estado de impresora */
+.status-dot.status-dot-warn { background: var(--amber); }
+.warn-text { display: inline-flex; align-items: center; gap: 5px; color: var(--amber-deep); font-size: 10px; font-weight: 600; }

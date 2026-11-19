@@ -20,9 +20,12 @@ export const api = createApiClient({
 });
 export const posnbr = createPosnbr(api);
 
-/** Sucursal y bodega del backend que alimentan el catálogo (por ahora configuradas por entorno). */
-export const catalogSource = () => ({
-  companyId: useCompany.getState().companyId,
-  kosu: import.meta.env.VITE_POS_KOSU ?? '101',
-  kobo: import.meta.env.VITE_POS_KOBO ?? '101'
-});
+/** Sucursal y bodega del backend que alimentan el catálogo: las de la modalidad del usuario; sin modalidad (mock) las del entorno. */
+export const catalogSource = () => {
+  const m = useSession.getState().user?.modality;
+  return {
+    companyId: useCompany.getState().companyId,
+    kosu: m?.kosu ?? import.meta.env.VITE_POS_KOSU ?? '101',
+    kobo: m?.kobo ?? import.meta.env.VITE_POS_KOBO ?? '101'
+  };
+};

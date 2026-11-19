@@ -5,6 +5,7 @@ import { formatMoney, splitIva } from '../../domain/money';
 import { useCart } from '../../stores/cart';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
+import { priceListLabel } from '../../domain/customerPricing';
 import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
@@ -21,7 +22,7 @@ export interface TicketActions {
 export function TicketRail({ actions, folioKey, pendingCount }: { actions: TicketActions; folioKey: number; pendingCount: number }) {
   const ctx = useSaleContext();
   const show = useToast((s) => s.show);
-  const { lines, customerId, changeQty, remove } = useCart();
+  const { lines, customerId, pricing, changeQty, remove } = useCart();
   const [products, setProducts] = useState<Map<string, ProductRecord>>(new Map());
   const [customer, setCustomer] = useState<Customer | undefined>();
   const [folio, setFolio] = useState('');
@@ -31,13 +32,14 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
   }, [ctx.companyId, folioKey]);
   useEffect(() => {
     void repos.customer.byId(ctx.companyId, customerId).then(setCustomer);
-  }, [ctx.companyId, customerId]);
+  }, [ctx.companyId, customerId, pricing]); // pricing cambia al reconsultar al cliente
   useEffect(() => {
     void repos.folio.peek(ctx.companyId, ctx.branchKey, 'sale').then(setFolio);
   }, [ctx.companyId, ctx.branchKey, folioKey]);
 
   const { total, discount } = useCartTotals();
   const { subtotal, iva } = splitIva(total);
+  const listDiscount = lines.reduce((s, l) => s + (l.listPrice && l.listPrice > l.unitPrice ? l.qty * (l.listPrice - l.unitPrice) : 0), 0);
   const empty = lines.length === 0;
   const available = customer?.creditLimit == null ? null : customer.creditLimit - customer.balance;
 
@@ -69,7 +71,7 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
           <span className="customer-icon"><Icon name="i-user" /></span>
           <span className="ticket-customer-text">
             <span className="ticket-customer-label">Cliente</span>
-            <span className="ticket-customer-name">{customer?.name ?? 'Público en general'}</span>
+            <span className="ticket-customer-name">{customer?.name ?? 'Público en general'}{priceListLabel(pricing) && <b className="price-list-tag"> · {priceListLabel(pricing)}</b>}</span>
             <span className="ticket-customer-meta">
               {customer?.rfc ? customer.rfc + ', ' : ''}
               {available === null ? customer?.terms ?? 'Sin RFC' : `${customer?.terms}, ${formatMoney(available)} disp.`}
@@ -95,7 +97,7 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
                       <span className="qty-value">{l.qty}</span>
                       <button className="qty-btn" aria-label="Agregar una unidad" onClick={() => step(l.productId, 1)}><Icon name="i-plus" /></button>
                     </span>
-                    <span className="ticket-unit">{formatMoney(l.unitPrice)}</span>
+                    <span className="ticket-unit">{l.listPrice && l.listPrice > l.unitPrice && <s>{formatMoney(l.listPrice)} </s>}{formatMoney(l.unitPrice)}</span>
                     <button className="ticket-remove" aria-label="Quitar del ticket" onClick={() => remove(l.productId)}><Icon name="i-trash" /></button>
                   </div>
                 </div>
@@ -112,6 +114,7 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
         )}
 
         <div className="ticket-foot">
+          {listDiscount > 0 && <div className="summary-row" id="listDiscountRow"><span>Descuento {priceListLabel(pricing).toLowerCase()} (aplicado)</span><strong>−{formatMoney(listDiscount)}</strong></div>}
           {discount > 0 && <div className="summary-row" id="promoRow"><span>Descuento por promoción</span><strong>−{formatMoney(discount)}</strong></div>}
           <div className="summary-row"><span>Subtotal</span><strong>{formatMoney(subtotal)}</strong></div>
           <div className="summary-row"><span>IVA 16% incluido</span><strong>{formatMoney(iva)}</strong></div>
@@ -128,7 +131,7 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
             <button className="btn" disabled={empty} onClick={actions.onPark}><Icon name="i-clock" />Pendiente<span className="key-inline">F3</span></button>
             <button className="btn" onClick={actions.onNewSale}><Icon name="i-plus" />Nueva venta<span className="key-inline">F4</span></button>
           </div>
-          <p className="ticket-note">Precios con IVA incluido. Ticket térmico de 80 mm.<br />El ticket no sustituye al CFDI.</p>
+          <p className="ticket-note">Precios con IVA incluido. Ticket térmico de 75 mm.<br />El ticket no sustituye al CFDI.</p>
         </div>
       </div>
     </aside>

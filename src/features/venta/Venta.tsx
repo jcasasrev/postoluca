@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { repos } from '../../data/repositories';
+import { countPending } from '../../data/pendingSales';
 import { useCart } from '../../stores/cart';
 import { useToast } from '../../stores/ui';
 import { Catalog } from './Catalog';
@@ -20,14 +20,19 @@ export function Venta() {
   const [pendingCount, setPendingCount] = useState(0);
 
   const refreshPending = useCallback(async () => {
-    setPendingCount((await repos.pendingSale.listByBranch(ctx.companyId, ctx.branchKey)).length);
+    setPendingCount(await countPending(ctx.companyId, ctx.branchKey));
   }, [ctx.companyId, ctx.branchKey]);
   useEffect(() => { void refreshPending(); }, [refreshPending]);
 
   const parkSale = useCallback(async () => {
-    const id = await park(ctx.companyId, ctx.branchKey);
-    if (id) { show(`Venta guardada como ${id}. Puedes recuperarla desde Ventas pendientes.`); void refreshPending(); }
-    else show('No hay artículos que guardar.', 'warn');
+    try {
+      const id = await park(ctx.companyId, ctx.branchKey);
+      if (id) { show(`Venta guardada como ${id}. Puedes recuperarla desde Ventas pendientes.`); void refreshPending(); }
+      else show('No hay artículos que guardar.', 'warn');
+    } catch (e) {
+      const detail = (e as { detail?: string } | null)?.detail;
+      show(`El servidor no aceptó la venta pendiente${detail ? `: ${detail}` : ''}. El ticket sigue abierto.`, 'warn');
+    }
   }, [park, ctx.companyId, ctx.branchKey, show, refreshPending]);
 
   const newSale = useCallback(() => { clear(); setFolioKey((k) => k + 1); }, [clear]);

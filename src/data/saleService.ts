@@ -1,6 +1,8 @@
 import { validatePayment, type Tender } from '../domain/payment';
+import { customerDays } from '../domain/creditTerms';
 import type { CartLine } from '../domain/types';
 import { db } from './db';
+import { checkCredits, moveCredits } from './credits';
 import { enqueue } from './outbox';
 import { priceCart, type PricedCart } from './pricing';
 import { repos } from './repositories';
@@ -11,6 +13,8 @@ export interface CompleteSaleInput {
   companyId: string;
   branch: BranchKey;
   cashier: string;
+  /** KOFU (código de funcionario) del cajero; viaja a la outbox junto al nombre. */
+  cashierCode?: string;
   customerId: string;
   lines: CartLine[];
   payments: Tender[];
@@ -25,7 +29,7 @@ export type CompleteSaleResult =
   | { ok: false; reason: 'payment'; error: string };
 
 const LABELS: Record<PayMethod, string> = {
-  cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia', mixed: 'Pago mixto', credit: 'Crédito'
+  cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia', mixed: 'Pago mixto', credit: 'Crédito', voucher: 'Saldo a favor'
 };
 
 /** Registra una venta de contado: valida, asigna folio, descuenta stock, actualiza turno y encola en la outbox. */
@@ -59,6 +63,8 @@ async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Pro
   const check = validatePayment(total, input.payments);
   if (!check.ok) return { ok: false, reason: 'payment', error: check.error ?? 'Pago inválido.' };
 
+  const vouchers = await checkCredits(companyId, input.customerId, input.payments);
+  if (!vouchers.ok) return { ok: false, reason: 'payment', error: vouchers.error };
   const folio = await repos.folio.next(companyId, branch, 'sale');
   const customer = await repos.customer.byId(companyId, input.customerId);
   const used = input.payments.filter((p) => p.amount > 0);
@@ -70,9 +76,10 @@ async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Pro
     methodLabel: LABELS[method], status: 'Pendiente', shiftNumber: shift.number,
     lines: lines.map((l, i) => ({
       productId: l.productId, name: products[i]!.name, sku: products[i]!.sku, qty: l.qty, price: l.unitPrice,
-      returned: 0, discount: priced.shares[i] || undefined
+      returned: 0, discount: priced.shares[i] || undefined, listPrice: l.listPrice,
+      unit1: products[i]!.unit1, unit2: products[i]!.unit2, rludpr: products[i]!.rludpr, tipr: products[i]!.tipr
     })),
-    payments: used, change: check.change, discount: priced.discount || undefined,
+    payments: used, change: check.change, discount: priced.discount || undefined, creditDays: customerDays(customer?.terms), priceList: customer?.priceList,
     promotions: priced.applied.length ? priced.applied : undefined
   };
   await repos.sale.save(sale);
@@ -85,15 +92,17 @@ async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Pro
   const cash = used.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0) - check.change;
   const card = used.filter((p) => p.method === 'card').reduce((s, p) => s + p.amount, 0);
   const transfer = used.filter((p) => p.method === 'transfer').reduce((s, p) => s + p.amount, 0);
+  const voucher = used.filter((p) => p.method === 'voucher').reduce((s, p) => s + p.amount, 0);
+  await moveCredits(vouchers.used); // el saldo a favor usado se descuenta en la misma transacción
   await repos.shift.save({
-    ...shift, tickets: shift.tickets + 1, salesTotal: shift.salesTotal + total,
+    ...shift, tickets: shift.tickets + 1, salesTotal: shift.salesTotal + total, voucherSales: (shift.voucherSales ?? 0) + voucher,
     cashSales: shift.cashSales + cash, cardSales: shift.cardSales + card, transferSales: shift.transferSales + transfer
   });
 
   await enqueue({
     type: 'sale', companyId, idempotencyKey: `sale:${companyId}:${folio}`,
     payload: {
-      saleId: folio, branch, payments: used,
+      saleId: folio, branch, cashier: input.cashier, cashierCode: input.cashierCode, payments: used,
       lines: lines.map((l, i) => ({ productId: l.productId, qty: l.qty, stockBefore: stockBefore.get(l.productId), service: products[i]!.service }))
     }
   });
@@ -126,9 +135,16 @@ export function cancelRejectedSale(outboxId: string, authorizedBy: string): Prom
       await repos.shift.save({
         ...shift, tickets: shift.tickets - 1, salesTotal: shift.salesTotal - sale.total,
         cashSales: shift.cashSales - (sum('cash') - (sale.change ?? 0)), cardSales: shift.cardSales - sum('card'),
-        transferSales: shift.transferSales - sum('transfer')
+        transferSales: shift.transferSales - sum('transfer'), voucherSales: (shift.voucherSales ?? 0) - sum('voucher')
       });
     }
+    // El saldo a favor aplicado a la venta cancelada vuelve a la devolución.
+    const back: Array<{ doc: NonNullable<Awaited<ReturnType<typeof repos.return.byId>>>; amount: number }> = [];
+    for (const p of (sale.payments ?? []).filter((x) => x.method === 'voucher' && x.voucherId)) {
+      const doc = await repos.return.byId(sale.companyId, p.voucherId!);
+      if (doc?.credit) back.push({ doc, amount: p.amount });
+    }
+    await moveCredits(back, -1);
     await repos.sale.save({ ...sale, status: 'Cancelado' });
     await db.outbox.put({ ...row, status: 'cancelled', rejection: row.rejection });
     return { ok: true } as const;

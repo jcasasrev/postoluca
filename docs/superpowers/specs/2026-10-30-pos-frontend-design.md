@@ -47,7 +47,7 @@ Fronteras:
 - Traslados: solicitud → surtido → tránsito → recepción, con recepción parcial.
 - Facturación individual y global (reglas de §13.2), simuladas; excluye cancelados y ya facturados.
 - Roles (§6.2) y permisos críticos (§6.3) aplicados en la UI.
-- Impresión: vista previa de ticket 80 mm / 48 columnas; adaptador simulado del servicio local `:4888` con estado y reintento.
+- Impresión: vista previa de ticket 75 mm (área 60 mm) / 40 columnas; adaptador simulado del servicio local `:4888` con estado y reintento.
 - Promociones: prioridad, vigencia, no acumulables (gana la de mayor beneficio); impuestos tras el descuento.
 
 ## 6. Manejo de errores

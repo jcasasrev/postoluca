@@ -75,6 +75,7 @@ export function OutboxPanel() {
           <div key={r.id} className="pending-item" data-outbox={r.id}>
             <div className="pending-item-top"><strong>{TYPE[r.type]}</strong><span className={'tag ' + STATUS[r.status as 'pending' | 'rejected'].cls}>{STATUS[r.status as 'pending' | 'rejected'].label}</span></div>
             <div className="pending-item-main"><span>{((r.payload as { saleId?: string; returnId?: string })?.saleId ?? (r.payload as { returnId?: string })?.returnId) ?? r.idempotencyKey.slice(0, 18)}</span><span>{timeFmt.format(new Date(r.createdAt))}</span></div>
+            {r.status === 'pending' && r.lastError && <div className="pending-item-main"><span title={r.lastError}>Reintento {r.attempts ?? 1}: {r.lastError.slice(0, 60)}</span></div>}
             {r.status === 'rejected' && r.rejection && (
               <>
                 <div className="callout" role="alert"><Icon name="i-alert" /><p><strong>{r.rejection.message}</strong><br />{r.rejection.action}</p></div>

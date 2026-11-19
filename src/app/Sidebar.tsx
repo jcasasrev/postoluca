@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
+import { branchOf } from '../features/venta/useSaleContext';
 import { activeBranchKey, useCompany } from '../stores/company';
 import { useConnection } from '../stores/connection';
 import { useSession } from '../stores/session';
+import { usePrinter, PRINTER_LABEL } from '../stores/printerStatus';
 import { useShift } from '../stores/shift';
 import { useUi, type ViewKey } from '../stores/ui';
 import { Icon } from '../ui/Icon';
@@ -31,6 +33,7 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
   const { view, setView } = useUi();
   const { companyId, companies } = useCompany();
   const user = useSession((s) => s.user)!;
+  const prn = usePrinter();
   const shift = useShift((s) => s.shift);
   const { online, pending } = useConnection();
   const setOutboxOpen = useUi((s) => s.setOutboxOpen);
@@ -40,7 +43,7 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
   }, [companyId]);
 
   const company = companies.find((c) => c.id === companyId);
-  const branch = company?.branches.find((b) => b.key === activeBranchKey());
+  const branch = branchOf(company?.branches.find((b) => b.key === activeBranchKey()), user);
 
   return (
     <aside className="sidebar">
@@ -90,7 +93,7 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
           </div>
           <p id="sideSyncMeta">{pending ? `${pending} ${pending === 1 ? 'operación en cola' : 'operaciones en cola'}` : 'Todo sincronizado'}</p>
         </div>
-        <div className="printer-line"><Icon name="i-printer" /><span>POS80 lista</span><span className="mini-dot" /></div>
+        <div className="printer-line"><Icon name="i-printer" /><span>{prn.printer?.split(' ')[0] ?? 'POS80'} {PRINTER_LABEL[prn.state]}</span><span className="mini-dot" style={prn.state === 'ready' ? undefined : { background: 'var(--amber)' }} /></div>
         <div className="user-card">
           <button className="avatar" type="button" aria-label="Abrir opciones de sesión" onClick={onSession}>{user.initials}</button>
           <div className="user-card-text">

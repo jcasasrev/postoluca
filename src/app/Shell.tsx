@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { branchOf } from '../features/venta/useSaleContext';
 import { activeBranchKey, useCompany } from '../stores/company';
 import { useSession } from '../stores/session';
 import { useShift } from '../stores/shift';
@@ -55,7 +56,7 @@ function SessionModal({ open, onClose }: { open: boolean; onClose(): void }) {
   const shift = useShift((s) => s.shift);
   if (!user) return null;
   const company = companies.find((c) => c.id === companyId);
-  const branch = company?.branches.find((b) => b.key === activeBranchKey());
+  const branch = branchOf(company?.branches.find((b) => b.key === activeBranchKey()), user);
   return (
     <Modal
       open={open} onClose={onClose} title="Sesión activa" sub="Usuario y contexto de esta caja" className="session-modal"

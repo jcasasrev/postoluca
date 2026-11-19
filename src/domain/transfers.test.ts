@@ -21,3 +21,25 @@ describe('transfers', () => {
     expect(transferStatus(t)).toBe('recibida');
   });
 });
+
+import { canFulfillTransfer, canReceiveTransfer, transferNextStep, transferTasks } from './transfers';
+
+describe('perspectiva por sucursal', () => {
+  const base = { id: 'PED-1', createdAt: '2026-01-01', requester: 'principal', supplier: 'alterno', lines: [{ productId: 'a', requested: 2, shipped: 0 }], transferGuide: null, receptionGuides: [] };
+  const shipped = { ...base, lines: [{ productId: 'a', requested: 2, shipped: 2 }], transferGuide: { id: 'GT-1', createdAt: '2026-01-02' } };
+
+  it('solo la surtidora surte y solo la solicitante recibe', () => {
+    expect(canFulfillTransfer(base, 'alterno')).toBe(true);
+    expect(canFulfillTransfer(base, 'principal')).toBe(false);
+    expect(canReceiveTransfer(base, 'principal')).toBe(false);
+    expect(canReceiveTransfer(shipped, 'principal')).toBe(true);
+    expect(canReceiveTransfer(shipped, 'alterno')).toBe(false);
+    expect(canFulfillTransfer(shipped, 'alterno')).toBe(false);
+  });
+  it('cuenta las tareas propias y explica qué sigue', () => {
+    expect(transferTasks([base, shipped], 'alterno')).toBe(1);
+    expect(transferTasks([base, shipped], 'principal')).toBe(1);
+    expect(transferNextStep(base, 'alterno')).toMatch(/te toca surtirlo/);
+    expect(transferNextStep(base, 'principal')).toMatch(/solo puedes consultar/);
+  });
+});

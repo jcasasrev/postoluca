@@ -9,12 +9,16 @@ export interface Product {
   family: string;
   price: number;
   service?: boolean;
+  /** URL de la imagen del producto (campo `img` del backend); sin ella se muestra el icono. */
+  imageUrl?: string;
 }
 
 export interface CartLine {
   productId: string;
   qty: number;
   unitPrice: number;
+  /** Precio de lista (público) cuando el cliente tiene descuento de taller: la diferencia se muestra como descuento. */
+  listPrice?: number;
 }
 
 export type PromotionKind = 'percent' | 'qty' | 'combo';

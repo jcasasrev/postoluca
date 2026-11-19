@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { seedIfEmpty } from '../data/seed';
+import { db } from '../data/db';
+import { repos } from '../data/repositories';
+import { ApiError } from '../api/errors';
+
+const posnbr = vi.hoisted(() => ({ login: vi.fn(), modalidad: vi.fn(), permiso: vi.fn() }));
+vi.mock('../api', () => ({ API_MODE: 'api', posnbr, catalogSource: () => ({}), setToken: () => {} }));
+
+import { useSession } from './session';
+
+const mod = (code: string, caja: string) => ({ code, kosu: '101', kobo: '101', register: caja, saleFolio: `X${caja}V000100`, returnFolio: `X${caja}D000010` });
+
+beforeEach(async () => {
+  await seedIfEmpty();
+  await db.folios.clear();
+  useSession.getState().logout();
+  posnbr.login.mockReset();
+  posnbr.modalidad.mockReset();
+  posnbr.permiso.mockReset();
+  posnbr.permiso.mockResolvedValue(false);
+});
+
+describe('login contra el backend', () => {
+  it('con una sola modalidad entra directo y fija sucursal, bodega, caja y folios', async () => {
+    posnbr.login.mockResolvedValue({ code: 'JCR', name: 'JAVIER CASAS REVELES', modalities: ['TID01'] });
+    posnbr.modalidad.mockResolvedValue(mod('TID01', '01'));
+    const r = await useSession.getState().login(' JCR ', 'QUERY');
+    expect(r).toEqual({ ok: true });
+    expect(posnbr.login).toHaveBeenCalledWith('JCR', 'QUERY');
+    const u = useSession.getState().user!;
+    expect(u).toMatchObject({ username: 'JCR', name: 'Javier Casas Reveles', initials: 'JC', role: 'cashier' });
+    expect(u.modality).toMatchObject({ kosu: '101', kobo: '101', register: '01' });
+    expect(await repos.folio.peek('bdc', u.branch, 'sale')).toBe('X01V000100');
+  });
+
+  it('credenciales incorrectas (sin filas) no abren sesión', async () => {
+    posnbr.login.mockResolvedValue(null);
+    const r = await useSession.getState().login('JCR', 'MAL');
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/incorrectos/) });
+    expect(useSession.getState().user).toBeNull();
+  });
+
+  it('con varias modalidades pide elegir y la elegida fija la sesión', async () => {
+    posnbr.login.mockResolvedValue({ code: 'JCR', name: 'JCR', modalities: ['TID01', 'TID02'] });
+    posnbr.modalidad.mockImplementation(async (c: string) => mod(c, c === 'TID01' ? '01' : '02'));
+    expect(await useSession.getState().login('JCR', 'QUERY')).toEqual({ ok: true, needsChoice: true });
+    expect(useSession.getState().user).toBeNull();
+    expect(useSession.getState().pending?.modalities).toHaveLength(2);
+    await useSession.getState().selectModality('TID02');
+    expect(useSession.getState().user?.modality?.register).toBe('02');
+    expect(useSession.getState().pending).toBeNull();
+  });
+
+  it('errores del servidor y de red muestran un mensaje claro, no el de credenciales', async () => {
+    posnbr.login.mockRejectedValue(new ApiError('server', 'x', 500));
+    expect(await useSession.getState().login('JCR', 'QUERY')).toMatchObject({ ok: false, error: expect.stringMatching(/servidor/i) });
+    posnbr.login.mockRejectedValue(new ApiError('network', 'x'));
+    expect(await useSession.getState().login('JCR', 'QUERY')).toMatchObject({ ok: false, error: expect.stringMatching(/conexión/i) });
+  });
+
+  it('cerrar sesión limpia usuario y modalidad pendiente', async () => {
+    posnbr.login.mockResolvedValue({ code: 'JCR', name: 'JCR', modalities: ['TID01'] });
+    posnbr.modalidad.mockResolvedValue(mod('TID01', '01'));
+    await useSession.getState().login('JCR', 'QUERY');
+    useSession.getState().logout();
+    expect(useSession.getState().user).toBeNull();
+  });
+});
+
+describe('permisos del funcionario (ST000001)', () => {
+  const enterAs = async () => {
+    posnbr.login.mockResolvedValue({ code: 'JCR', name: 'JCR', modalities: ['TID01'] });
+    posnbr.modalidad.mockResolvedValue(mod('TID01', '01'));
+    await useSession.getState().login('JCR', 'QUERY');
+  };
+
+  it('al iniciar sesión consulta ST000001 con el código del usuario y lo guarda', async () => {
+    posnbr.permiso.mockResolvedValue(true);
+    await enterAs();
+    expect(posnbr.permiso).toHaveBeenCalledWith('JCR', 'ST000001');
+    expect(useSession.getState().user?.permisos).toEqual({ ST000001: true });
+  });
+
+  it('sin permiso o con la consulta caída queda sin permiso (falla cerrado)', async () => {
+    posnbr.permiso.mockRejectedValue(new ApiError('network', 'Sin conexión'));
+    await enterAs();
+    expect(useSession.getState().user?.permisos?.ST000001).toBeUndefined();
+  });
+
+  it('al refrescar con la red caída conserva el último valor conocido', async () => {
+    posnbr.permiso.mockResolvedValue(true);
+    await enterAs();
+    posnbr.permiso.mockRejectedValue(new ApiError('network', 'Sin conexión'));
+    await useSession.getState().refreshPermisos();
+    expect(useSession.getState().user?.permisos?.ST000001).toBe(true);
+    posnbr.permiso.mockResolvedValue(false);
+    await useSession.getState().refreshPermisos();
+    expect(useSession.getState().user?.permisos?.ST000001).toBe(false);
+  });
+});

@@ -7,9 +7,9 @@ export interface ReportSale {
   branch: string;
   createdAt: string;
   total: number;
-  method: 'cash' | 'card' | 'transfer' | 'mixed' | 'credit';
+  method: 'cash' | 'card' | 'transfer' | 'mixed' | 'credit' | 'voucher';
   status: string;
-  payments?: Array<{ method: 'cash' | 'card' | 'transfer'; amount: number }>;
+  payments?: Array<{ method: 'cash' | 'card' | 'transfer' | 'voucher'; amount: number }>;
   lines: Array<{ productId: string; name: string; qty: number; price: number; returned?: number; discount?: number }>;
 }
 
@@ -32,8 +32,8 @@ export function summarize(sales: ReportSale[]) {
   };
 }
 
-export function salesByPayment(sales: ReportSale[]): { cash: number; card: number; transfer: number; credit: number } {
-  const out = { cash: 0, card: 0, transfer: 0, credit: 0 };
+export function salesByPayment(sales: ReportSale[]): { cash: number; card: number; transfer: number; credit: number; voucher: number } {
+  const out = { cash: 0, card: 0, transfer: 0, credit: 0, voucher: 0 };
   for (const s of active(sales)) {
     if (s.method === 'mixed' && s.payments?.length) {
       for (const p of s.payments) out[p.method] += p.amount;

@@ -14,6 +14,7 @@ export interface ShiftReport {
   card: number;
   transfer: number;
   credit: number;
+  voucher: number;
   expectedCash: number;
 }
 
@@ -23,7 +24,7 @@ function report(s: Shift): ShiftReport {
   return {
     number: s.number, sales: s.salesTotal, tickets: s.tickets,
     average: s.tickets ? Math.round(s.salesTotal / s.tickets) : 0,
-    cash: s.cashSales, card: s.cardSales, transfer: s.transferSales, credit: s.creditSales,
+    cash: s.cashSales, card: s.cardSales, transfer: s.transferSales, credit: s.creditSales, voucher: s.voucherSales ?? 0,
     expectedCash: expectedCash(s)
   };
 }

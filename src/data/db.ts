@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type { IcOp } from '../domain/intercompany';
 import type {
-  Company, Customer, InvoiceDoc, Layaway, Payment, PendingSale, ProductRecord, PromotionRecord, ReturnDoc, Sale, Shift, TransferDoc
+  Company, Customer, GuiaRecepcion, InvoiceDoc, Layaway, Payment, PendingSale, ProductRecord, PromotionRecord, Receivable, ReturnDoc, Sale, Shift, TransferDoc
 } from './types';
 
 export interface OutboxRow {
@@ -13,9 +13,14 @@ export interface OutboxRow {
   status: 'pending' | 'rejected' | 'done' | 'cancelled';
   createdAt: string;
   rejection?: { code: string; message: string; action: string };
+  /** Envío al servidor: intentos, último intento/error, próximo intento permitido y referencia devuelta por el servidor. */
+  attempts?: number; lastAttemptAt?: string; lastError?: string; nextAttemptAt?: string; serverRef?: string;
 }
 
 type Key = [string, string];
+
+/** Familia/categoría de productos traída del backend (caché por empresa). */
+export interface CategoryRecord { companyId: string; code: string; name: string }
 
 export interface AuditRow {
   id: string; companyId: string; at: string; user: string; action: string; entity: string;
@@ -39,6 +44,9 @@ export class PosDb extends Dexie {
   audit!: Table<AuditRow, string>;
   intercompany!: Table<IcOp, string>;
   promotions!: Table<PromotionRecord, string>;
+  categories!: Table<CategoryRecord, Key>;
+  receivables!: Table<Receivable, Key>;
+  guiaRecepciones!: Table<GuiaRecepcion, [string, number]>;
 
   constructor(name = 'rodada-pos') {
     super(name);
@@ -60,6 +68,9 @@ export class PosDb extends Dexie {
     this.version(2).stores({ audit: 'id, companyId' });
     this.version(3).stores({ intercompany: 'id' });
     this.version(4).stores({ promotions: 'id, companyId' });
+    this.version(5).stores({ categories: '[companyId+code], companyId' });
+    this.version(6).stores({ receivables: '[companyId+id], companyId' });
+    this.version(7).stores({ guiaRecepciones: '[companyId+idmaeedo], companyId' });
   }
 }
 

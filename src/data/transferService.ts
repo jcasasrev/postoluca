@@ -11,29 +11,52 @@ const num = (id: string) => id.replace(/\D/g, '');
 export interface RequestTransferInput {
   companyId: string;
   requester: BranchKey;
-  supplier: BranchKey;
+  /** Almacén local (`BranchKey`, demostración) o código «KOSU/KOBO» de una bodega del backend. */
+  supplier: string;
+  /** Nombre de la bodega surtidora (backend) para mostrarlo aunque no haya conexión. */
+  supplierName?: string;
   lines: Array<{ productId: string; requested: number }>;
   note: string;
   requestedBy: string;
+  /** KOFU del solicitante. */
+  requesterCode?: string;
+  /** Valida contra el stock de la surtidora (default sí). Desactivar cuando el catálogo no trae existencias de otras bodegas. */
+  checkStock?: boolean;
 }
 
 export type RequestTransferResult =
   | { ok: true; transfer: TransferDoc }
-  | { ok: false; reason: 'empty' | 'same_warehouse' };
+  | { ok: false; reason: 'empty' | 'same_warehouse' }
+  | { ok: false; reason: 'stock'; productId: string; available: number };
+
+/** Rastro de auditoría de los movimientos de traslado (AGENTS.md §6.5, §9.2). */
+const audit = (companyId: string, user: string, action: string, entity: string, before: unknown, after: unknown, reason = '') =>
+  db.audit.add({ id: ulid(), companyId, at: new Date().toISOString(), user, action, entity, before, after, reason, authorizedBy: '' });
 
 /** Pedido de mercancía entre almacenes de la misma empresa (solicitud → surtido → tránsito → recepción). */
 async function requestTransferTx(input: RequestTransferInput): Promise<RequestTransferResult> {
   const lines = input.lines.filter((l) => l.requested > 0);
   if (!lines.length) return { ok: false, reason: 'empty' };
   if (input.requester === input.supplier) return { ok: false, reason: 'same_warehouse' };
+  if (input.checkStock !== false) {
+    const wanted = new Map<string, number>();
+    for (const l of lines) wanted.set(l.productId, (wanted.get(l.productId) ?? 0) + l.requested);
+    for (const [productId, qty] of wanted) {
+      const p = await repos.product.byId(input.companyId, productId);
+      const have = p?.stock[input.supplier as BranchKey] ?? 0;
+      if (p && !p.service && qty > have) return { ok: false, reason: 'stock', productId, available: have };
+    }
+  }
   const transfer: TransferDoc = {
     id: await repos.folio.next(input.companyId, input.requester, 'transfer'), companyId: input.companyId,
-    requester: input.requester, supplier: input.supplier, createdAt: new Date().toISOString(),
-    requestedBy: input.requestedBy, note: input.note,
+    requester: input.requester, supplier: input.supplier, supplierName: input.supplierName, createdAt: new Date().toISOString(),
+    requestedBy: input.requestedBy, requestedByCode: input.requesterCode, note: input.note,
+    folio: await repos.folio.next(input.companyId, input.requester, 'order'),
     lines: lines.map((l) => ({ productId: l.productId, requested: l.requested, shipped: 0 })),
     transferGuide: null, receptionGuides: []
   };
   await repos.transfer.save(transfer);
+  await audit(input.companyId, input.requestedBy, 'transfer_request', transfer.id, null, { requester: input.requester, supplier: input.supplier, lines: transfer.lines.length }, input.note);
   return { ok: true, transfer };
 }
 
@@ -81,6 +104,7 @@ async function fulfillTransferTx(input: FulfillInput): Promise<FulfillResult> {
     transferGuide: { id: `GT-${num(t.id)}`, createdAt: new Date().toISOString(), shippedBy: input.shippedBy, note: input.note }
   };
   await repos.transfer.save(updated);
+  await audit(input.companyId, input.shippedBy, 'transfer_fulfill', t.id, 'solicitud', 'en_transito', input.note);
   return { ok: true, transfer: updated };
 }
 
@@ -120,6 +144,7 @@ async function receiveTransferTx(input: ReceiveInput): Promise<ReceiveResult> {
   };
   const updated = { ...t, receptionGuides: [...t.receptionGuides, guide] };
   await repos.transfer.save(updated);
+  await audit(input.companyId, input.receivedBy, 'transfer_receive', t.id, guide.id, { pieces: guideLines.reduce((s, l) => s + l.qty, 0) }, input.note);
   return { ok: true, transfer: updated, guide };
 }
 
@@ -154,7 +179,7 @@ async function adjustInventoryTx(input: AdjustInput): Promise<AdjustResult> {
 
 export const requestTransfer = (...a: Parameters<typeof requestTransferTx>) => atomic(async () => {
   const r = await requestTransferTx(...a);
-  if (r.ok) await enqueue({ type: 'transfer', companyId: a[0].companyId, payload: { action: 'request', id: r.transfer.id } });
+  if (r.ok) await enqueue({ type: 'transfer', companyId: a[0].companyId, idempotencyKey: `order:${a[0].companyId}:${r.transfer.folio}`, payload: { action: 'request', id: r.transfer.id } });
   return r;
 });
 export const fulfillTransfer = (...a: Parameters<typeof fulfillTransferTx>) => atomic(async () => {

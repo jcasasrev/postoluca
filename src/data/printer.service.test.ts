@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** Modo `service`: el cliente habla HTTP con print-service; el fetch se simula. */
+describe('printer (modo service)', () => {
+  let calls: Array<{ url: string; body?: string }>;
+  let responder: (url: string) => Response | Promise<Response>;
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_PRINT_MODE', 'service');
+    vi.stubEnv('VITE_PRINT_URL', 'http://localhost:4888');
+    localStorage.clear();
+    calls = [];
+    responder = () => json(200, { ok: true });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body as string | undefined });
+      return responder(url);
+    }));
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+  const load = async () => (await import('./printer')).printer;
+
+  it('envía el ticket al servicio con la bandera de cajón', async () => {
+    const p = await load();
+    expect(await p.print(['a'], { openDrawer: true })).toEqual({ ok: true, queued: false });
+    expect(calls[0].url).toBe('http://localhost:4888/print/ticket');
+    expect(JSON.parse(calls[0].body!)).toEqual({ lines: ['a'], openDrawer: true });
+  });
+
+  it('si el servicio no responde, encola, persiste y reintenta al volver', async () => {
+    const p = await load();
+    responder = () => { throw new Error('ECONNREFUSED'); };
+    const r = await p.print(['a']);
+    expect(r).toMatchObject({ ok: false, queued: true });
+    expect(p.queueLength()).toBe(1);
+    expect(JSON.parse(localStorage.getItem('pos.print.queue')!)).toHaveLength(1);
+    expect(await p.retry()).toBe(0);
+    expect(p.queueLength()).toBe(1);
+    responder = () => json(200, { ok: true });
+    expect(await p.retry()).toBe(1);
+    expect(p.queueLength()).toBe(0);
+  });
+
+  it('un error 5xx de la impresora también queda en cola; un 4xx no', async () => {
+    const p = await load();
+    responder = () => json(502, { ok: false, error: 'No se pudo abrir la impresora' });
+    expect(await p.print(['a'])).toMatchObject({ ok: false, queued: true });
+    responder = () => json(400, { ok: false, error: 'lines inválido' });
+    expect(await p.print(['b'])).toMatchObject({ ok: false, queued: false, error: 'lines inválido' });
+    expect(p.queueLength()).toBe(1);
+  });
+
+  it('la cola sobrevive a recargar la página', async () => {
+    let p = await load();
+    responder = () => { throw new Error('down'); };
+    await p.print(['a']);
+    vi.resetModules();
+    p = await load();
+    expect(p.queueLength()).toBe(1);
+  });
+
+  it('status refleja el estado real del servicio', async () => {
+    const p = await load();
+    responder = () => json(200, { ok: true, ready: true, printer: 'POS80', state: 'idle' });
+    expect(await p.status()).toMatchObject({ state: 'ready', printer: 'POS80' });
+    responder = () => json(200, { ok: true, ready: false, printer: 'POS80', state: 'offline' });
+    expect((await p.status()).state).toBe('offline');
+    responder = () => { throw new Error('down'); };
+    expect((await p.status()).state).toBe('unavailable');
+  });
+});

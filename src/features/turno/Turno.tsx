@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { repos } from '../../data/repositories';
+import { countPending } from '../../data/pendingSales';
 import { openShift, saveCounts } from '../../data/shiftService';
 import { can } from '../../domain/permissions';
 import { DENOMS, cashDifference, countTotal, expectedCash } from '../../domain/cash';
@@ -27,7 +27,7 @@ export function Turno() {
   const reload = useCallback(() => useShift.getState().load(ctx.companyId), [ctx.companyId]);
   useEffect(() => {
     void reload();
-    void repos.pendingSale.listByBranch(ctx.companyId, ctx.branchKey).then((l) => setPending(l.length));
+    void countPending(ctx.companyId, ctx.branchKey).then(setPending);
   }, [reload, ctx.companyId, ctx.branchKey]);
 
   if (!shift) return null;
@@ -36,7 +36,7 @@ export function Turno() {
   const expected = expectedCash(shift);
   const difference = cashDifference(counted, expected);
   const masked = !(managerView && canSeeExpected);
-  const mixTotal = shift.cashSales + shift.cardSales + shift.transferSales + shift.creditSales;
+  const mixTotal = shift.cashSales + shift.cardSales + shift.transferSales + shift.creditSales + (shift.voucherSales ?? 0);
   const pct = (n: number) => (mixTotal ? (n / mixTotal) * 100 : 0) + '%';
 
   const setCount = async (index: number, value: string) => {
@@ -144,6 +144,7 @@ export function Turno() {
               <div className="mix-row"><span className="mix-label">Efectivo</span><div className="mix-track"><span style={{ width: pct(shift.cashSales) }} /></div><strong>{formatMoney(shift.cashSales)}</strong></div>
               <div className="mix-row"><span className="mix-label">Tarjeta</span><div className="mix-track"><span className="alt" style={{ width: pct(shift.cardSales) }} /></div><strong>{formatMoney(shift.cardSales)}</strong></div>
               <div className="mix-row"><span className="mix-label">Transferencia</span><div className="mix-track"><span className="quiet" style={{ width: pct(shift.transferSales) }} /></div><strong>{formatMoney(shift.transferSales)}</strong></div>
+              {(shift.voucherSales ?? 0) > 0 && <div className="mix-row"><span className="mix-label">Saldo a favor</span><div className="mix-track"><span className="quiet" style={{ width: pct(shift.voucherSales ?? 0) }} /></div><strong>{formatMoney(shift.voucherSales ?? 0)}</strong></div>}
               {shift.creditSales > 0 && <div className="mix-row"><span className="mix-label">Crédito</span><div className="mix-track"><span className="credit" style={{ width: pct(shift.creditSales) }} /></div><strong>{formatMoney(shift.creditSales)}</strong></div>}
             </div>
           </section>

@@ -42,7 +42,10 @@ export const productRepo: ProductRepository = {
   },
   list: loadIndex,
   async families(companyId) {
-    return [...new Set((await loadIndex(companyId)).map((p) => p.family))];
+    const cats = (await db.categories.where('companyId').equals(companyId).toArray())
+      .map((c) => c.name).sort((a, b) => a.localeCompare(b, 'es'));
+    const used = (await loadIndex(companyId)).map((p) => p.family);
+    return [...new Set([...cats, ...used])]; // categorías del backend + cualquier familia en uso
   },
   async adjustStock(companyId, warehouse, id, delta) {
     await db.transaction('rw', db.products, async () => {

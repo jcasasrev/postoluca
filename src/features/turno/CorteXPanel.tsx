@@ -26,7 +26,7 @@ export function CorteXPanel({ open, onClose }: { open: boolean; onClose(): void 
       `Tarjeta: ${formatMoney(r.card)}`, `Transferencia: ${formatMoney(r.transfer)}`,
       `Efectivo esperado: ${formatMoney(r.expectedCash)}`
     ]);
-    show(res.ok ? 'Corte X enviado a POS80.' : 'Impresora no disponible: corte en cola.', res.ok ? undefined : 'warn');
+    show(res.ok ? 'Corte X enviado a POS80.' : res.queued ? 'Impresora no disponible: corte en cola.' : `No se pudo imprimir el corte: ${res.error ?? 'error desconocido'}`, res.ok ? undefined : 'warn');
   };
 
   return (
@@ -58,7 +58,7 @@ export function CorteXPanel({ open, onClose }: { open: boolean; onClose(): void 
           <div className="receipt-row total"><span>Total cobrado</span><b>{formatMoney(r.cash + r.card + r.transfer + r.credit)}</b></div>
           <div className="receipt-row"><span>Efectivo esperado</span><b>{formatMoney(r.expectedCash)}</b></div>
           <div className="receipt-rule dashed" />
-          <p className="receipt-note">Corte informativo. El turno continúa abierto.<br />Impreso en POS80, 80 mm, 48 columnas.</p>
+          <p className="receipt-note">Corte informativo. El turno continúa abierto.<br />Impreso en 75 mm, área de 60 mm, 40 columnas.</p>
         </div>
       )}
     </SidePanel>

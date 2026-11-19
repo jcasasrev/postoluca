@@ -10,23 +10,27 @@ import { Icon } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
 import { useSaleContext } from './useSaleContext';
 
+const PAGE = 60; // con miles de clientes no se pinta todo el DOM de golpe
+
 export function CustomerModal({ open, onClose }: { open: boolean; onClose(): void }) {
   const { companyId } = useSaleContext();
-  const { customerId, setCustomer } = useCart();
+  const { customerId, setCustomer, selectCustomer } = useCart();
   const show = useToast((s) => s.show);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ name: '', rfc: '', phone: '' });
   const [error, setError] = useState('');
+  const [shown, setShown] = useState(PAGE);
 
   useEffect(() => {
     if (open) void repos.customer.list(companyId).then(setCustomers);
-    if (!open) { setCreating(false); setQuery(''); setError(''); }
+    if (!open) { setCreating(false); setQuery(''); setError(''); setShown(PAGE); }
   }, [open, companyId]);
 
   const q = norm(query);
-  const filtered = customers.filter((c) => !q || norm(`${c.name} ${c.rfc} ${c.phone ?? ''}`).includes(q));
+  const filtered = customers.filter((c) => !q || norm(`${c.name} ${c.rfc} ${c.phone ?? ''} ${c.id}`).includes(q));
+  useEffect(() => setShown(PAGE), [query]);
 
   const save = async () => {
     if (!form.name.trim()) { setError('Escribe el nombre o razón social.'); return; }
@@ -50,21 +54,24 @@ export function CustomerModal({ open, onClose }: { open: boolean; onClose(): voi
           </div>
           <label className="search-field modal-search">
             <Icon name="i-search" />
-            <input type="search" placeholder="Buscar por nombre o RFC" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" placeholder="Buscar por nombre, RFC o código" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <div className="customer-list">
-            {filtered.map((c) => {
+            {filtered.slice(0, shown).map((c) => {
               const initials = c.id === 'public' ? 'PG' : c.name.split(' ').slice(0, 2).map((w) => w[0]).join('');
               return (
-                <button key={c.id} className={'customer-item' + (c.id === customerId ? ' is-selected' : '')} onClick={() => { setCustomer(c.id); onClose(); }}>
+                <button key={c.id} className={'customer-item' + (c.id === customerId ? ' is-selected' : '')} onClick={() => { void selectCustomer(companyId, c.id); onClose(); }}>
                   <span className="customer-avatar">{initials}</span>
-                  <div><strong>{c.name}</strong><span>{c.rfc || 'Sin RFC'}{c.phone ? '  ' + c.phone : ''}</span></div>
+                  <div><strong>{c.name}</strong><span>{c.rfc || 'Sin RFC'}{c.id !== 'public' && /^[A-Z0-9-]+$/.test(c.id) ? '  ' + c.id : ''}{c.phone ? '  ' + c.phone : ''}</span></div>
                   <span className="customer-credit">
                     {c.creditLimit == null ? c.terms : <>{c.terms}<br />{formatMoney(c.creditLimit - c.balance)} disponibles</>}
                   </span>
                 </button>
               );
             })}
+            {filtered.length > shown && (
+              <button className="btn btn-outline load-more" onClick={() => setShown((n) => n + PAGE)}>Ver más ({filtered.length - shown} restantes)</button>
+            )}
             {filtered.length === 0 && <p className="empty-line">Sin clientes que coincidan con la búsqueda.</p>}
           </div>
         </div>

@@ -1,8 +1,10 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { repos } from '../data/repositories';
 import { seedIfEmpty } from '../data/seed';
 import { useCart } from './cart';
 import { useCompany } from './company';
+vi.mock('../api', () => ({ API_MODE: 'mock', posnbr: {}, catalogSource: () => ({}), setToken: () => {} }));
+
 import { useSession } from './session';
 
 beforeAll(async () => {
@@ -11,7 +13,7 @@ beforeAll(async () => {
 
 describe('C4 aislamiento del carrito', () => {
   it('cambiar de empresa descarta el ticket en curso', async () => {
-    useSession.getState().login('admin', 'admin123');
+    await useSession.getState().login('admin', 'admin123');
     useCart.setState({ lines: [{ productId: 'b1', qty: 1, unitPrice: 14900 }], companyId: 'bdc' });
     const shift = await repos.shift.get('bdc', 'principal');
     await repos.shift.save({ ...shift!, open: false });

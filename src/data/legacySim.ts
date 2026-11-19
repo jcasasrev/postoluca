@@ -1,7 +1,7 @@
 import type { OutboxRow } from './db';
 
 export interface LegacyRejection {
-  code: 'STOCK' | 'CREDIT' | 'FOLIO';
+  code: 'STOCK' | 'CREDIT' | 'FOLIO' | 'SERVER' | 'INVALID';
   message: string;
   action: string;
 }
@@ -26,6 +26,16 @@ export const REJECTIONS: Record<LegacyRejection['code'], LegacyRejection> = {
     code: 'FOLIO',
     message: 'No hay folio disponible para esta serie.',
     action: 'Reintenta; si persiste, avisa al administrador.'
+  },
+  SERVER: {
+    code: 'SERVER',
+    message: 'El servidor no pudo guardar la venta después de varios intentos.',
+    action: 'La venta sigue guardada en este equipo. Reintenta más tarde o avisa al administrador; no se descarta.'
+  },
+  INVALID: {
+    code: 'INVALID',
+    message: 'El servidor no aceptó los datos de la venta.',
+    action: 'La venta sigue guardada en este equipo. Avisa al administrador con el folio para revisar el rechazo.'
   }
 };
 

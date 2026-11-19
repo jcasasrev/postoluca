@@ -1,4 +1,7 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Las pruebas no deben hablar con el backend real (el .env local usa modo api): el carrito consulta `API_MODE` con import diferido.
+vi.mock('../api', () => ({ API_MODE: 'mock', posnbr: {}, catalogSource: () => ({ companyId: 'bdc', kosu: '101', kobo: '101' }) }));
 import { repos } from '../data/repositories';
 import { seedIfEmpty } from '../data/seed';
 import type { ProductRecord } from '../data/types';

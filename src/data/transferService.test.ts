@@ -38,7 +38,7 @@ describe('fulfillTransfer', () => {
   });
 
   it('no permite surtir más de lo que tiene la bodega surtidora', async () => {
-    const req = await requestTransfer({ companyId: 'bdc', requester: 'principal', supplier: 'alterno', lines: [{ productId: 'b9', requested: 5 }], note: '', requestedBy: 'x' });
+    const req = await requestTransfer({ companyId: 'bdc', requester: 'principal', supplier: 'alterno', lines: [{ productId: 'b9', requested: 5 }], note: '', requestedBy: 'x', checkStock: false });
     expect(req.ok).toBe(true);
     const r = await fulfillTransfer({ companyId: 'bdc', id: req.ok ? req.transfer.id : '', shipped: { b9: 5 }, shippedBy: 'x', note: '' });
     expect(r).toMatchObject({ ok: false, reason: 'stock', productId: 'b9' });
@@ -110,5 +110,28 @@ describe('adjustInventory', () => {
     expect((await stockOf('b5')).principal).toBe(before - 2);
     const audit = await db.audit.toArray();
     expect(audit.at(-1)).toMatchObject({ action: 'inventory_adjust', before: before, after: before - 2, reason: 'Merma', authorizedBy: 'G. Salas' });
+  });
+});
+
+describe('requestTransfer: stock de la surtidora y auditoría', () => {
+  it('rechaza pedir más de lo disponible en la surtidora, sumando partidas repetidas', async () => {
+    const avail = (await stockOf('b2')).alterno;
+    const r = await requestTransfer({
+      companyId: 'bdc', requester: 'principal', supplier: 'alterno', note: '', requestedBy: 'x',
+      lines: [{ productId: 'b2', requested: avail }, { productId: 'b2', requested: 1 }]
+    });
+    expect(r).toMatchObject({ ok: false, reason: 'stock', productId: 'b2', available: avail });
+  });
+  it('permite omitir la validación cuando no hay existencias de otras bodegas (modo api)', async () => {
+    const r = await requestTransfer({
+      companyId: 'bdc', requester: 'principal', supplier: 'alterno', note: '', requestedBy: 'x', checkStock: false,
+      lines: [{ productId: 'b2', requested: 99999 }]
+    });
+    expect(r.ok).toBe(true);
+  });
+  it('audita la solicitud', async () => {
+    const r = await requestTransfer({ companyId: 'bdc', requester: 'principal', supplier: 'alterno', note: 'Urgente', requestedBy: 'Ana', lines: [{ productId: 'b2', requested: 1 }] });
+    expect(r.ok).toBe(true);
+    expect((await db.audit.toArray()).at(-1)).toMatchObject({ action: 'transfer_request', user: 'Ana', reason: 'Urgente' });
   });
 });

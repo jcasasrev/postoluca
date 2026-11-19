@@ -57,7 +57,7 @@ sin duplicarlo ni sustituirlo en lo inmediato.
 - Offline-first y sincronización hacia la API del sistema actual.
 - Reportes por empresa y consolidados de grupo.
 - Usuarios, roles, permisos y auditoría.
-- Impresión térmica de 80 mm.
+- Impresión térmica de 75 mm.
 
 ### 2.2 Fuera de alcance inicial
 
@@ -481,7 +481,7 @@ Muestra:
 
 ### 8.5 Impresión
 
-- Impresora térmica de 80 mm y 48 columnas.
+- Impresora térmica de 75 mm (área imprimible de 60 mm) y 40 columnas.
 - Formatos configurables por empresa o sucursal.
 - El ticket incluye razón social, RFC, sucursal, caja, cajero, folio, fecha, hora y desglose.
 - Impresión ESC/POS mediante el servicio local en el puerto 4888.
@@ -997,7 +997,7 @@ Los datos deben cargarse con scripts semilla y documentarse en el repositorio. L
 - Montos en centavos, moneda MXN.
 - Precios con IVA 16% incluido por defecto.
 - Desglose de IVA: `total - total / 1.16`.
-- Tickets de 80 mm y 48 columnas.
+- Tickets de 75 mm (área imprimible de 60 mm) y 40 columnas.
 - Tema visual naranja `##FF8000`.
 - El mockup en `mockup/` (vistas: venta, turno, inventario, devoluciones, pagos, reportes, facturación, intercompany) es el contrato visual de referencia.
 - Zona horaria America/Mexico_City.

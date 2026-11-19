@@ -47,7 +47,7 @@ describe('completeSale', () => {
   });
 
   it('venta sin existencia deja stockBefore menor a la cantidad para que el sistema actual la rechace', async () => {
-    const r = await completeSale({ ...base, allowNoStock: true, lines: [{ productId: 'b8', qty: 5, unitPrice: 278000 }], payments: [{ method: 'card', amount: 1390000 }] });
+    const r = await completeSale({ ...base, allowNoStock: true, lines: [{ productId: 'b8', qty: 5, unitPrice: 278000 }], payments: [{ method: 'card', amount: 1390000, bank: 'BBVA' }] });
     expect(r.ok).toBe(true);
     const row = (await db.outbox.toArray()).at(-1)!;
     const payload = row.payload as { lines: Array<{ qty: number; stockBefore: number }> };
@@ -56,7 +56,7 @@ describe('completeSale', () => {
   });
 
   it('sin permiso de venta sin existencia se rechaza por stock', async () => {
-    const r = await completeSale({ ...base, lines: [{ productId: 'b9', qty: 9, unitPrice: 1699000 }], payments: [{ method: 'card', amount: 15291000 }] });
+    const r = await completeSale({ ...base, lines: [{ productId: 'b9', qty: 9, unitPrice: 1699000 }], payments: [{ method: 'card', amount: 15291000, bank: 'BBVA' }] });
     expect(r).toMatchObject({ ok: false, reason: 'stock' });
   });
 });

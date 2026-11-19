@@ -52,7 +52,7 @@ describe('I8 resolver una venta rechazada', () => {
   it('cancelar revierte inventario y turno y deja la operación resuelta', async () => {
     const shiftBefore = (await repos.shift.get('bdc', 'principal'))!;
     const stockBefore = (await repos.product.byId('bdc', 'b5'))!.stock.principal;
-    const r = await completeSale({ ...base, lines: [{ productId: 'b5', qty: 2, unitPrice: 124900 }], payments: [{ method: 'card', amount: 249800 }] });
+    const r = await completeSale({ ...base, lines: [{ productId: 'b5', qty: 2, unitPrice: 124900 }], payments: [{ method: 'card', amount: 249800, bank: 'BBVA' }] });
     if (!r.ok) throw new Error('venta');
     const row = (await db.outbox.toArray()).find((o) => (o.payload as { saleId?: string }).saleId === r.sale.id)!;
     expect(await cancelRejectedSale(row.id, '')).toMatchObject({ ok: false, reason: 'authorization_required' });
