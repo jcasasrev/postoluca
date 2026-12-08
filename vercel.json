@@ -3,6 +3,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/posnbr/:path*", "destination": "https://backendnaheldonnabor-production.up.railway.app/api/posnbr/:path*" }
+    { "source": "/api/posnbr/(.*)", "destination": "https://backendnaheldonnabor-production.up.railway.app/api/posnbr/$1" }
   ]
 }
