@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { getDevice } from '../data/device';
 import { printer } from '../data/printer';
+import { DeviceModal } from './DeviceModal';
 import { usePrinter, PRINTER_LABEL } from '../stores/printerStatus';
 import { useCompany } from '../stores/company';
 import { useConnection } from '../stores/connection';
@@ -19,6 +21,8 @@ export function Topbar({ onSession }: { onSession(): void }) {
   const { online, pending, setOnline } = useConnection();
   const [now, setNow] = useState(new Date());
   const [pop, setPop] = useState<'conn' | 'printer' | null>(null);
+  const [deviceOpen, setDeviceOpen] = useState(false);
+  const device = getDevice();
   const prn = { ...usePrinter(), mode: printer.mode };
   const show = useToast((st) => st.show);
 
@@ -38,9 +42,9 @@ export function Topbar({ onSession }: { onSession(): void }) {
 
   return (
     <header className="topbar">
-      <div className="mobile-brand"><Icon name="i-chainring" /></div>
+      <div className="mobile-brand"><Icon name="i-nahel" /></div>
       <div className="topbar-title">
-        <p className="topbar-kicker"><span>Grupo Rodada</span><span className="sep" /><span>{company?.short}</span></p>
+        <p className="topbar-kicker"><span>GRUPO NAHEL</span><span className="sep" /><span>{company?.short}</span></p>
         <h1>{VIEW_TITLES[view]}</h1>
       </div>
       <div className="topbar-side">
@@ -78,8 +82,12 @@ export function Topbar({ onSession }: { onSession(): void }) {
               <p className="popover-title">Impresora {prn.printer ?? 'POS80'}</p>
               <p className="popover-text">
                 {PRINTER_LABEL[prn.state][0].toUpperCase() + PRINTER_LABEL[prn.state].slice(1)}, {prn.queued} {prn.queued === 1 ? 'trabajo' : 'trabajos'} en cola.
-                {prn.detail ? ` ${prn.detail}` : ''} Papel 75 mm (área imprimible 60 mm), 40 columnas. El cajón se abre con la venta en efectivo.
+                {prn.detail ? ` ${prn.detail}` : ''} Papel 75 mm (área imprimible 60 mm), 40 columnas. {device.role === 'caja' ? 'El cajón se abre con la venta en efectivo.' : 'Este equipo no abre el cajón.'}
               </p>
+              <div className="switch-row" id="deviceInfo">
+                <span>Este equipo: <strong>{device.name}</strong> · {device.role === 'caja' ? 'Caja' : 'Terminal'}</span>
+                <button className="link-btn" id="deviceEdit" onClick={() => { setPop(null); setDeviceOpen(true); }}>Cambiar</button>
+              </div>
               <div className="popover-foot">
                 {prn.state === 'ready'
                   ? <span className="ok-text"><span className="mini-dot" /> Sin errores</span>
@@ -90,6 +98,7 @@ export function Topbar({ onSession }: { onSession(): void }) {
             </div>
           )}
         </div>
+        <DeviceModal open={deviceOpen} onClose={() => setDeviceOpen(false)} />
         <button className="topbar-user" type="button" aria-label="Opciones de sesión" onClick={onSession}><span>{user.initials}</span></button>
       </div>
     </header>

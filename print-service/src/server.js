@@ -42,13 +42,19 @@ export function createApp(cfg, io = { sendRaw, printerStatus, listPrinters }) {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         ...(allowed ? { 'Access-Control-Allow-Origin': allowed, Vary: 'Origin' } : {}),
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Terminal, X-Print-Token',
         'Access-Control-Allow-Private-Network': 'true', 'Access-Control-Max-Age': '600'
       });
       return res.end();
     }
 
     const url = new URL(req.url ?? '/', 'http://localhost');
+    // Equipo que envía el trabajo (tablet, celular, PC): solo para la bitácora, recortado y sin caracteres de control
+    const terminal = String(req.headers['x-terminal'] ?? '').replace(/[^\w .-]/g, '').slice(0, 40) || 'desconocido';
+    if (req.method === 'POST' && cfg.token && req.headers['x-print-token'] !== cfg.token) {
+      log('warn', 'clave de impresión inválida', { terminal, path: url.pathname });
+      return send(res, 401, { ok: false, error: 'Clave de impresión inválida.' }, allowed);
+    }
     try {
       if (req.method === 'GET' && url.pathname === '/health') {
         const st = await io.printerStatus(cfg.printerName).catch((e) => ({ found: false, ready: false, state: 'unknown', detail: e.message }));
@@ -61,13 +67,13 @@ export function createApp(cfg, io = { sendRaw, printerStatus, listPrinters }) {
         if (!validLines(body.lines)) return send(res, 400, { ok: false, error: 'lines debe ser un arreglo de 1 a 500 textos (máx. 200 caracteres).' }, allowed);
         const bytes = buildTicket(body.lines, { openDrawer: cfg.drawerEnabled && body.openDrawer === true, codepage: cfg.codepage, drawerPin: cfg.drawerPin, columns: cfg.columns, cut: cfg.cutEnabled, tearFeed: cfg.tearFeed, areaWidth: cfg.areaWidth, leftMargin: cfg.leftMargin });
         await enqueue(() => io.sendRaw(cfg.printerName, bytes));
-        log('info', 'ticket impreso', { lines: body.lines.length, drawer: body.openDrawer === true });
+        log('info', 'ticket impreso', { terminal, lines: body.lines.length, drawer: body.openDrawer === true });
         return send(res, 200, { ok: true }, allowed);
       }
       if (req.method === 'POST' && url.pathname === '/drawer/open') {
         if (!cfg.drawerEnabled) return send(res, 409, { ok: false, error: 'El cajón está deshabilitado en la configuración.' }, allowed);
         await enqueue(() => io.sendRaw(cfg.printerName, buildDrawer(cfg.drawerPin)));
-        log('info', 'cajón abierto');
+        log('info', 'cajón abierto', { terminal });
         return send(res, 200, { ok: true }, allowed);
       }
       if (req.method === 'POST' && url.pathname === '/print/test') {
@@ -79,7 +85,7 @@ export function createApp(cfg, io = { sendRaw, printerStatus, listPrinters }) {
       return send(res, 404, { ok: false, error: 'Ruta inexistente.' }, allowed);
     } catch (e) {
       const status = e.status ?? 502; // 502: el servicio vive pero la impresora/spooler falló
-      log('error', 'fallo de impresión', { error: e.message, path: url.pathname });
+      log('error', 'fallo de impresión', { terminal, error: e.message, path: url.pathname });
       return send(res, status, { ok: false, error: e.message }, allowed);
     }
   };
@@ -87,6 +93,6 @@ export function createApp(cfg, io = { sendRaw, printerStatus, listPrinters }) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cfg = loadConfig();
-  createServer(createApp(cfg)).listen(cfg.port, '127.0.0.1', () =>
-    console.log(JSON.stringify({ level: 'info', msg: 'pos-print-service listo', port: cfg.port, printer: cfg.printerName })));
+  createServer(createApp(cfg)).listen(cfg.port, cfg.host, () =>
+    console.log(JSON.stringify({ level: 'info', msg: 'pos-print-service listo', host: cfg.host, port: cfg.port, printer: cfg.printerName, token: cfg.token ? 'sí' : 'no' })));
 }

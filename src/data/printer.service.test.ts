@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Modo `service`: el cliente habla HTTP con print-service; el fetch se simula. */
 describe('printer (modo service)', () => {
-  let calls: Array<{ url: string; body?: string }>;
+  let calls: Array<{ url: string; body?: string; headers: Record<string, string> }>;
   let responder: (url: string) => Response | Promise<Response>;
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -10,17 +10,21 @@ describe('printer (modo service)', () => {
     vi.resetModules();
     vi.stubEnv('VITE_PRINT_MODE', 'service');
     vi.stubEnv('VITE_PRINT_URL', 'http://localhost:4888');
+    vi.stubEnv('VITE_PRINT_TOKEN', ''); // .env.local puede traer una clave real
     localStorage.clear();
     calls = [];
     responder = () => json(200, { ok: true });
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, body: init?.body as string | undefined });
+      calls.push({ url, body: init?.body as string | undefined, headers: (init?.headers ?? {}) as Record<string, string> });
       return responder(url);
     }));
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-  const load = async () => (await import('./printer')).printer;
+  const load = async () => {
+    (await import('./device')).resetDeviceMemo();
+    return (await import('./printer')).printer;
+  };
 
   it('envía el ticket al servicio con la bandera de cajón', async () => {
     const p = await load();
@@ -69,5 +73,32 @@ describe('printer (modo service)', () => {
     expect((await p.status()).state).toBe('offline');
     responder = () => { throw new Error('down'); };
     expect((await p.status()).state).toBe('unavailable');
+  });
+
+  it('con URL relativa imprime por el proxy del mismo sitio y manda equipo y clave', async () => {
+    vi.stubEnv('VITE_PRINT_URL', '/print-service');
+    vi.stubEnv('VITE_PRINT_TOKEN', 'abc');
+    localStorage.setItem('pos.device.name', 'Tablet Piso');
+    const p = await load();
+    expect(await p.print(['a'])).toEqual({ ok: true, queued: false });
+    expect(calls[0].url).toBe('/print-service/print/ticket');
+    expect(calls[0].headers).toMatchObject({ 'X-Terminal': 'Tablet Piso', 'X-Print-Token': 'abc' });
+  });
+
+  it('sin clave configurada no manda X-Print-Token; el equipo recibe un nombre por defecto', async () => {
+    const p = await load();
+    await p.print(['a']);
+    expect(calls[0].headers['X-Print-Token']).toBeUndefined();
+    expect(calls[0].headers['X-Terminal']).toMatch(/^Equipo-[0-9A-F]{4}$/);
+    expect(localStorage.getItem('pos.device.name')).toBe(calls[0].headers['X-Terminal']);
+  });
+
+  it('una terminal imprime pero nunca abre el cajón de la caja', async () => {
+    localStorage.setItem('pos.device.role', 'terminal');
+    const p = await load();
+    await p.print(['a'], { openDrawer: true });
+    expect(JSON.parse(calls[0].body!)).toEqual({ lines: ['a'], openDrawer: false });
+    expect(await p.openDrawer()).toMatchObject({ ok: false, error: expect.stringMatching(/terminal/) });
+    expect(calls).toHaveLength(1);
   });
 });

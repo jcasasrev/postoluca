@@ -23,6 +23,10 @@ export function loadConfig(env = { ...loadEnvFile(), ...process.env }) {
   return {
     printerName,
     port: Number(env.PORT) || 4888,
+    // 127.0.0.1 = solo esta PC (el POS llega por el proxy /print-service). 0.0.0.0 = otros equipos de la LAN llaman directo.
+    host: (env.HOST || '127.0.0.1').trim(),
+    // Clave compartida opcional: si existe, los POST exigen el encabezado X-Print-Token
+    token: (env.PRINT_TOKEN || '').trim(),
     allowedOrigins: (env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173').split(',').map((s) => s.trim()).filter(Boolean),
     codepage: Number(env.CODEPAGE_N ?? 19),
     drawerEnabled: String(env.DRAWER_ENABLED ?? 'true') !== 'false',

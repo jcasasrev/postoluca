@@ -1,9 +1,14 @@
 /**
  * Cliente del servicio local de impresión ESC/POS (puerto 4888, AGENTS.md §8.5; ver `print-service/`).
  * - `VITE_PRINT_MODE=service`: imprime de verdad vía HTTP en la PC de caja.
+ *   `VITE_PRINT_URL` puede ser relativa (`/print-service`): el servidor del POS la reenvía a la PC con la impresora,
+ *   así tablets y celulares de la tienda imprimen ahí aunque el POS se abra por https (ver vite.config.ts).
+ *   `VITE_PRINT_TOKEN` viaja en `X-Print-Token` si el servicio exige clave.
  * - cualquier otro valor (por defecto `mock`): simulador en memoria, para desarrollo y pruebas.
  * Un trabajo que no se pudo imprimir queda en cola (persistida) y nunca se descarta en silencio.
  */
+import { getDevice } from './device';
+
 export type PrintMode = 'service' | 'mock';
 export interface PrintResult { ok: boolean; queued: boolean; error?: string }
 export interface PrintOptions { openDrawer?: boolean }
@@ -13,7 +18,9 @@ interface Job { lines: string[]; openDrawer: boolean }
 
 const MODE: PrintMode = (import.meta.env?.VITE_PRINT_MODE as string) === 'service' ? 'service' : 'mock';
 const BASE = ((import.meta.env?.VITE_PRINT_URL as string) || 'http://localhost:4888').replace(/\/+$/, '');
+const TOKEN = ((import.meta.env?.VITE_PRINT_TOKEN as string) || '').trim();
 const TIMEOUT_MS = 8000;
+const NO_DRAWER = 'Este equipo es una terminal: no controla el cajón de dinero.';
 const QUEUE_KEY = 'pos.print.queue';
 
 let available = true; // solo simulador
@@ -32,7 +39,11 @@ async function call(path: string, init?: RequestInit): Promise<{ status: number;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(BASE + path, { ...init, signal: ctl.signal, headers: { 'Content-Type': 'application/json' } });
+    const res = await fetch(BASE + path, { ...init, signal: ctl.signal, headers: {
+      'Content-Type': 'application/json',
+      'X-Terminal': getDevice().name,
+      ...(TOKEN ? { 'X-Print-Token': TOKEN } : {})
+    } });
     const body = await res.json().catch(() => ({}));
     return { status: res.status, body };
   } finally {
@@ -60,7 +71,8 @@ export const printer = {
   mode: MODE as PrintMode,
 
   async print(lines: string[], opts: PrintOptions = {}): Promise<PrintResult> {
-    const job: Job = { lines, openDrawer: opts.openDrawer === true };
+    // Una terminal (tablet, celular, PC de piso) imprime en la caja pero nunca abre su cajón.
+    const job: Job = { lines, openDrawer: opts.openDrawer === true && getDevice().role === 'caja' };
     const r = await send(job);
     if (r.ok) return { ok: true, queued: false };
     if (r.fatal) return { ok: false, queued: false, error: r.error };
@@ -105,6 +117,7 @@ export const printer = {
 
   /** Abre el cajón sin imprimir (requiere permiso en la UI, §6.3). */
   async openDrawer(): Promise<PrintResult> {
+    if (getDevice().role !== 'caja') return { ok: false, queued: false, error: NO_DRAWER };
     if (MODE === 'mock') return { ok: available, queued: false };
     try {
       const { body } = await call('/drawer/open', { method: 'POST', body: '{}' });

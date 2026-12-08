@@ -47,3 +47,27 @@ test('health reporta el estado', async () => {
   assert.equal(j.ready, true); assert.equal(j.printer, 'POS80');
   s.close();
 });
+
+test('con PRINT_TOKEN exige la clave en los POST; health no la pide', async () => {
+  const cfg = loadConfig({ PRINTER_NAME: 'POS80', ALLOWED_ORIGINS: 'http://localhost:5173', PRINT_TOKEN: 'abc' });
+  const jobs = [];
+  const server = createServer(createApp(cfg, okIo(jobs)));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (headers) => fetch(base + '/print/ticket', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ lines: ['a'] }) });
+  assert.equal((await send({})).status, 401);
+  assert.equal((await send({ 'X-Print-Token': 'otra' })).status, 401);
+  assert.equal((await send({ 'X-Print-Token': 'abc', 'X-Terminal': 'Tablet 1' })).status, 200);
+  assert.equal(jobs.length, 1);
+  assert.equal((await fetch(base + '/health')).status, 200);
+  server.close();
+});
+
+test('sin origen (llamada por el proxy) imprime; HOST por defecto es loopback', async () => {
+  const jobs = []; const s = await start(okIo(jobs));
+  const r = await fetch(s.base + '/print/ticket', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines: ['a'] }) });
+  assert.equal(r.status, 200);
+  assert.equal(loadConfig({}).host, '127.0.0.1');
+  assert.equal(loadConfig({ HOST: '0.0.0.0' }).host, '0.0.0.0');
+  s.close();
+});
