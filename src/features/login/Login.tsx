@@ -1,21 +1,65 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API_MODE } from '../../api';
 import { useCompany } from '../../stores/company';
 import { DEMO_ACCOUNTS, useSession } from '../../stores/session';
 import { Icon } from '../../ui/Icon';
 
+const IS_API = API_MODE === 'api';
+
+type Invalid = { user?: boolean; pass?: boolean; modality?: boolean; turno?: boolean };
+
 export function Login() {
   const company = useCompany((s) => s.companies.find((c) => c.id === s.companyId));
   const login = useSession((s) => s.login);
   const pending = useSession((s) => s.pending);
-  const selectModality = useSession((s) => s.selectModality);
   const cancelPending = useSession((s) => s.cancelPending);
+  const enterWith = useSession((s) => s.enterWith);
+  const turnos = useSession((s) => s.turnos);
+  const turnosError = useSession((s) => s.turnosError);
+  const loadTurnos = useSession((s) => s.loadTurnos);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [modalityCode, setModalityCode] = useState('');
+  const [turnoId, setTurnoId] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState<{ text: string; info?: boolean } | null>(null);
-  const [invalid, setInvalid] = useState<{ user?: boolean; pass?: boolean }>({});
+  const [invalid, setInvalid] = useState<Invalid>({});
+  const verifying = useRef<Promise<boolean> | null>(null);
+
+  // Los turnos no dependen del usuario: se cargan al abrir la pantalla.
+  useEffect(() => { if (IS_API) void loadTurnos(); }, [loadTurnos]);
+  // Credenciales validadas: con una sola modalidad queda elegida; al editar usuario/contraseña se vacía.
+  useEffect(() => { setModalityCode(pending?.modalities.length === 1 ? pending.modalities[0]!.code : ''); }, [pending]);
+  // Al salir de la pantalla se olvidan las credenciales validadas.
+  useEffect(() => () => cancelPending(), [cancelPending]);
+
+  const editCredentials = (apply: () => void) => {
+    apply();
+    setMessage(null);
+    setInvalid({});
+    if (useSession.getState().pending) cancelPending();
+  };
+
+  /** Valida usuario y contraseña (api) y carga sus modalidades; true si quedaron validadas. */
+  const verify = (): Promise<boolean> => {
+    if (!IS_API || !username.trim() || !password) return Promise.resolve(false);
+    if (useSession.getState().pending) return Promise.resolve(true);
+    if (verifying.current) return verifying.current;
+    setChecking(true);
+    const run = (async () => {
+      const r = await login(username, password);
+      if (!r.ok) {
+        // Solo las credenciales incorrectas marcan los campos; un fallo del servidor o de red no es culpa de lo escrito.
+        setInvalid(/incorrectos/.test(r.error) ? { user: true, pass: true } : {});
+        setMessage({ text: r.error });
+      }
+      return r.ok;
+    })().finally(() => { verifying.current = null; setChecking(false); });
+    verifying.current = run;
+    return run;
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -26,20 +70,23 @@ export function Login() {
     }
     setBusy(true);
     try {
-      const r = await login(username, password);
-      if (!r.ok) {
-        // Solo las credenciales incorrectas marcan los campos; un fallo del servidor o de red no es culpa de lo escrito.
-        setInvalid(/incorrectos/.test(r.error) ? { user: true, pass: true } : {});
-        setMessage({ text: r.error });
+      if (!IS_API) {
+        const r = await login(username, password);
+        if (!r.ok) { setInvalid({ user: true, pass: true }); setMessage({ text: r.error }); }
+        return;
       }
+      if (!(await verify())) return;
+      if (!turnos.length) await loadTurnos();
+      const modality = modalityCode || (useSession.getState().pending?.modalities.length === 1 ? useSession.getState().pending!.modalities[0]!.code : '');
+      if (!modality || !turnoId) {
+        setInvalid({ modality: !modality, turno: !turnoId });
+        setMessage({ text: !modality ? 'Elige tu modalidad para continuar.' : useSession.getState().turnosError ?? 'Elige tu turno para continuar.' });
+        return;
+      }
+      if (!(await enterWith(modality, turnoId))) setMessage({ text: 'La modalidad o el turno ya no están disponibles. Vuelve a elegirlos.' });
     } finally {
       setBusy(false);
     }
-  };
-
-  const choose = async (code: string) => {
-    setBusy(true);
-    try { await selectModality(code); } finally { setBusy(false); }
   };
 
   const fillDemo = (u: string, p: string) => {
@@ -51,12 +98,12 @@ export function Login() {
 
   return (
     <div className="login" id="loginScreen">
-      <section className="login-brand" aria-label="Rodada punto de venta">
+      <section className="login-brand" aria-label="GRUPO NAHEL punto de venta">
         <header className="login-brand-head">
           <div className="brand login-brand-logo">
-            <Icon name="i-chainring" className="brand-mark" />
+            <Icon name="i-nahel" className="brand-mark" />
             <div>
-              <span className="brand-word">rodada</span>
+              <span className="brand-word">GRUPO NAHEL</span>
               <span className="brand-sub">punto de venta</span>
             </div>
           </div>
@@ -69,7 +116,7 @@ export function Login() {
             Ventas, apartados, crédito y cobranza en un solo lugar. Tu sesión conserva la caja y la cola de sincronización de este equipo.
           </p>
         </div>
-        <p className="login-brand-foot">Grupo Rodada · Punto de venta multiempresa</p>
+        <p className="login-brand-foot">GRUPO NAHEL · Punto de venta multiempresa</p>
       </section>
 
       <section className="login-panel">
@@ -77,7 +124,7 @@ export function Login() {
           <span><span className="login-live-dot" />Terminal autorizada</span>
           <span>{company?.short ?? ''}</span>
         </div>
-        <form className="login-card" onSubmit={(e) => void submit(e)} noValidate hidden={!!pending}>
+        <form className="login-card" onSubmit={(e) => void submit(e)} noValidate>
           <p className="login-eyebrow">Iniciar sesión</p>
           <h2 className="login-title">Tu caja te espera</h2>
           <p className="login-sub">Ingresa con tu cuenta para operar tu sucursal y caja asignadas.</p>
@@ -89,7 +136,7 @@ export function Login() {
               <input
                 id="loginUser" name="username" type="text" autoComplete="username" autoCapitalize="none"
                 spellCheck={false} placeholder="tu.usuario" value={username} aria-invalid={invalid.user}
-                onChange={(e) => { setUsername(e.target.value); setMessage(null); setInvalid({}); }}
+                onChange={(e) => { const v = e.target.value; editCredentials(() => setUsername(v)); }}
               />
             </span>
           </label>
@@ -101,7 +148,8 @@ export function Login() {
               <input
                 id="loginPassword" name="password" type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password" placeholder="Tu contraseña" value={password} aria-invalid={invalid.pass}
-                onChange={(e) => { setPassword(e.target.value); setMessage(null); setInvalid({}); }}
+                onChange={(e) => { const v = e.target.value; editCredentials(() => setPassword(v)); }}
+                onBlur={() => { if (username.trim() && password) void verify(); }}
               />
               <button
                 className={'login-eye' + (showPassword ? ' is-active' : '')} type="button"
@@ -112,6 +160,43 @@ export function Login() {
               </button>
             </span>
           </div>
+
+          {IS_API && (
+            <>
+              <label className="login-field">
+                <span>Modalidad</span>
+                <span className={'login-input' + (invalid.modality ? ' has-error' : '')}>
+                  <Icon name="i-store" />
+                  <select
+                    id="loginModality" name="modality" value={modalityCode} disabled={!pending} aria-invalid={invalid.modality}
+                    onChange={(e) => { setModalityCode(e.target.value); setInvalid((v) => ({ ...v, modality: false })); setMessage(null); }}
+                  >
+                    {!pending && <option value="">{checking ? 'Validando usuario…' : 'Escribe usuario y contraseña'}</option>}
+                    {pending && pending.modalities.length > 1 && <option value="">Elige tu modalidad</option>}
+                    {pending?.modalities.map((m) => (
+                      <option key={m.code} value={m.code}>{m.code} · Caja {m.register} · Suc. {m.kosu}</option>
+                    ))}
+                  </select>
+                  <Icon name="i-chevron-down" />
+                </span>
+              </label>
+
+              <label className="login-field">
+                <span>Turno</span>
+                <span className={'login-input' + (invalid.turno ? ' has-error' : '')}>
+                  <Icon name="i-clock" />
+                  <select
+                    id="loginTurno" name="turno" value={turnoId} disabled={!turnos.length} aria-invalid={invalid.turno}
+                    onChange={(e) => { setTurnoId(e.target.value); setInvalid((v) => ({ ...v, turno: false })); setMessage(null); }}
+                  >
+                    <option value="">{turnos.length ? 'Elige tu turno' : turnosError ? 'No se pudieron cargar los turnos' : 'Cargando turnos…'}</option>
+                    {turnos.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                  <Icon name="i-chevron-down" />
+                </span>
+              </label>
+            </>
+          )}
 
           <div className="login-meta">
             <span><Icon name="i-shield" />Sesión local en este equipo</span>
@@ -125,7 +210,7 @@ export function Login() {
           )}
 
           <button className="btn btn-primary login-submit" type="submit" disabled={busy}>
-            <span>{busy ? 'Validando…' : 'Entrar a caja'}</span>
+            <span>{busy ? 'Entrando…' : 'Entrar a caja'}</span>
             <Icon name="i-chevron-right" />
           </button>
 
@@ -144,24 +229,7 @@ export function Login() {
           </div>
           )}
         </form>
-        {pending && (
-          <div className="login-card" role="group" aria-label="Elegir modalidad">
-            <p className="login-eyebrow">Hola, {pending.user.name}</p>
-            <h2 className="login-title">Elige tu caja</h2>
-            <p className="login-sub">Tu usuario tiene varias modalidades. La que elijas define la sucursal, bodega y caja de esta sesión.</p>
-            <div className="login-demo-grid">
-              {pending.modalities.map((m) => (
-                <button key={m.code} className="login-demo-option" type="button" disabled={busy} onClick={() => void choose(m.code)}>
-                  <span className="login-demo-avatar">{m.register}</span>
-                  <span className="login-demo-copy"><strong>{m.code} · Caja {m.register}</strong><small>Sucursal {m.kosu} · Bodega {m.kobo}</small></span>
-                  <Icon name="i-chevron-right" />
-                </button>
-              ))}
-            </div>
-            <button className="login-help" type="button" onClick={cancelPending}>Volver</button>
-          </div>
-        )}
-        <footer className="login-foot"><span>© 2026 Rodada POS</span><span>v1.0</span></footer>
+        <footer className="login-foot"><span>© 2026 GRUPO NAHEL POS</span><span>v1.0</span></footer>
       </section>
     </div>
   );

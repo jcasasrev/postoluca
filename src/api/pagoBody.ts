@@ -1,12 +1,17 @@
 import type { Payment } from '../data/types';
 
 /** Contexto del equipo/usuario que graba el pago. */
-export interface PagoContext { kosu: string; kobo: string; caja: string; modalidad: string; cajero: string; /** KOFU: código de funcionario del cajero. */ kofu: string }
+export interface PagoContext {
+  kosu: string; kobo: string; caja: string; modalidad: string; cajero: string; /** KOFU: código de funcionario del cajero. */ kofu: string;
+  /** Turno elegido al iniciar sesión (`idTurno`); sin él se manda el contador local de aperturas. */
+  turno?: number;
+}
 
 /**
  * Cuerpo de `POST /pagos/`: una cobranza del cliente que puede abonar a varios documentos (ventas a crédito o apartados). Importes en pesos.
  * El pago general (`forma`, `monto`, `banco`, `referencia`) es lo que se recibió; `pagos` reparte ese monto por documento,
- * cada uno con su `IDMAEEDO` (id del documento en el servidor; `null` si aún no se conoce: el servidor resuelve por `documento`).
+ * cada uno con su `IDMAEEDO` (id del documento en el servidor). El enviador (`paymentSender`) lo resuelve y no envía si falta,
+ * así que `null` solo queda como último recurso del tipo.
  */
 export interface PagoBody {
   folio: string; fecha: string; sucursal: string; bodega: string; caja: string; modalidad: string; cajero: string; kofu: string; turno: number;
@@ -16,6 +21,8 @@ export interface PagoBody {
   pagos: Array<{
     folio: string; IDMAEEDO: number | string | null; documento: string; tipo: 'CREDITO' | 'APARTADO';
     monto: number; importe: number; saldoanterior: number; saldo: number;
+    /** Estado del documento tras el abono: 'C' si `saldo` queda en 0 (liquidado), 'P' si sigue con saldo. */
+    espgdo: 'C' | 'P';
   }>;
 }
 
@@ -33,7 +40,7 @@ export function pagoBody(payments: Payment[], ctx: PagoContext): PagoBody {
   const total = payments.reduce((s, p) => s + p.amount, 0);
   return {
     folio: first.id, fecha: first.createdAt, sucursal: ctx.kosu, bodega: ctx.kobo, caja: ctx.caja, modalidad: ctx.modalidad, cajero: ctx.cajero, kofu: ctx.kofu,
-    turno: first.shiftNumber, concepto: 'ABONO',
+    turno: ctx.turno ?? first.shiftNumber, concepto: 'ABONO',
     cliente: { codigo: first.customerId ?? '', nombre: first.customerName },
     forma: FORMA[method], monto: pesos(total),
     ...(method === 'card' && first.bank ? { banco: first.bank } : {}),
@@ -41,7 +48,8 @@ export function pagoBody(payments: Payment[], ctx: PagoContext): PagoBody {
     ...(note ? { nota: note } : {}),
     pagos: payments.map((p) => ({
       folio: p.id, IDMAEEDO: p.idmaeedo ?? null, documento: p.targetId, tipo: p.type === 'layaway' ? 'APARTADO' : 'CREDITO',
-      monto: pesos(p.amount), importe: pesos(p.amount), saldoanterior: pesos(p.balanceBefore), saldo: pesos(p.balanceAfter)
+      monto: pesos(p.amount), importe: pesos(p.amount), saldoanterior: pesos(p.balanceBefore), saldo: pesos(p.balanceAfter),
+      espgdo: p.balanceAfter > 0 ? 'P' : 'C'
     }))
   };
 }

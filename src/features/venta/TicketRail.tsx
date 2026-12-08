@@ -8,9 +8,12 @@ import { Icon } from '../../ui/Icon';
 import { priceListLabel } from '../../domain/customerPricing';
 import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
+import { COBRAR_VISIBLE } from './saleMode';
 
 export interface TicketActions {
   onPay(): void;
+  /** Enviar a caja: registra la venta sin pago (ocupa el lugar de Cobrar mientras esté oculto). */
+  onSendToCaja(): void;
   onLayaway(): void;
   onCredit(): void;
   onPark(): void;
@@ -19,7 +22,8 @@ export interface TicketActions {
   onPending(): void;
 }
 
-export function TicketRail({ actions, folioKey, pendingCount }: { actions: TicketActions; folioKey: number; pendingCount: number }) {
+/** `open`/`onClose`: en pantallas chicas el ticket es un cajón que se abre desde la barra de cobro; en grandes siempre está visible. */
+export function TicketRail({ actions, folioKey, pendingCount, open = false, onClose }: { actions: TicketActions; folioKey: number; pendingCount: number; open?: boolean; onClose?: () => void }) {
   const ctx = useSaleContext();
   const show = useToast((s) => s.show);
   const { lines, customerId, pricing, changeQty, remove } = useCart();
@@ -51,8 +55,9 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
   };
 
   return (
-    <aside className="ticket-rail" aria-label="Ticket de venta">
+    <aside className={'ticket-rail' + (open ? ' is-open' : '')} aria-label="Ticket de venta" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div className="ticket-paper">
+        <button className="icon-btn ticket-close" aria-label="Cerrar ticket" onClick={onClose}><Icon name="i-x" /></button>
         <div className="ticket-head">
           <div>
             <p className="ticket-label">Venta en curso</p>
@@ -122,9 +127,15 @@ export function TicketRail({ actions, folioKey, pendingCount }: { actions: Ticke
             <div><span className="total-label">Total</span><div className="total-tax">Precios con IVA incluido</div></div>
             <strong className="total-amount">{formatMoney(total)}</strong>
           </div>
-          <button className="pay-btn" id="payBtn" disabled={empty || total <= 0} onClick={actions.onPay}>
-            <span>Cobrar</span><span className="key">F2</span>
-          </button>
+          {COBRAR_VISIBLE ? (
+            <button className="pay-btn" id="payBtn" disabled={empty || total <= 0} onClick={actions.onPay}>
+              <span>Cobrar</span><span className="key">F2</span>
+            </button>
+          ) : (
+            <button className="pay-btn" id="sendCajaBtn" disabled={empty || total <= 0} onClick={actions.onSendToCaja}>
+              <span>Enviar a caja</span><span className="key">F2</span>
+            </button>
+          )}
           <div className="pay-secondary">
             <button className="btn" disabled={empty} onClick={actions.onLayaway}><Icon name="i-calendar" />Apartado</button>
             <button className="btn" disabled={empty} onClick={actions.onCredit}><Icon name="i-card" />Crédito</button>

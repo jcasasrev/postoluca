@@ -11,7 +11,8 @@ import { Icon } from '../../ui/Icon';
 import { useSaleContext } from '../venta/useSaleContext';
 
 const MIX = [
-  ['cash', 'Efectivo', '#C25E00'], ['card', 'Tarjeta', '#F2A65A'], ['transfer', 'Transferencia', '#F6CFA0'], ['credit', 'Crédito', '#B97A12'], ['voucher', 'Saldo a favor', '#8A8A8A']
+  ['cash', 'Efectivo', '#C25E00'], ['card', 'Tarjeta', '#F2A65A'], ['transfer', 'Transferencia', '#F6CFA0'], ['credit', 'Crédito', '#B97A12'], ['voucher', 'Saldo a favor', '#8A8A8A'],
+  ['caja', 'Por cobrar en caja', '#5B6B85']
 ] as const;
 
 const compact = (cents: number) => {
@@ -77,7 +78,7 @@ export function Reportes() {
   const today = useMemo(() => filterSales(sales, { companyId: ctx.companyId, branch: ctx.branchKey, day }), [sales, ctx.companyId, ctx.branchKey, day]);
   const sum = summarize(today);
   const mix = salesByPayment(today);
-  const mixTotal = mix.cash + mix.card + mix.transfer + mix.credit + mix.voucher;
+  const mixTotal = mix.cash + mix.card + mix.transfer + mix.credit + mix.voucher + mix.caja;
   const top = topProducts(today, 4);
   const series = dailySeries(sum.total, DAILY_HISTORY[`${ctx.companyId}:${ctx.branchKey}`] ?? []);
   const low = products.filter((p) => !p.service && p.stock[ctx.branchKey] <= p.min);
@@ -143,7 +144,7 @@ export function Reportes() {
                 {MIX.filter(([k]) => mix[k] > 0).map(([k, , color]) => <span key={k} style={{ width: (mixTotal ? (mix[k] / mixTotal) * 100 : 0) + '%', background: color }} />)}
               </div>
               <div className="mix-list" id="reportMixRows">
-                {MIX.filter(([k]) => (k !== 'credit' && k !== 'voucher') || mix[k] > 0).map(([k, label, color]) => (
+                {MIX.filter(([k]) => (k !== 'credit' && k !== 'voucher' && k !== 'caja') || mix[k] > 0).map(([k, label, color]) => (
                   <div key={k} className="mix-list-row"><span className="mix-swatch" style={{ background: color }} />{label} <strong>{mixTotal ? Math.round((mix[k] / mixTotal) * 100) : 0}%, {formatMoney(mix[k])}</strong></div>
                 ))}
               </div>

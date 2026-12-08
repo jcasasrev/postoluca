@@ -130,7 +130,7 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
         {listed.slice(0, shown).map((p) => {
           const stock = p.stock[ctx.branchKey];
           const low = !p.service && stock <= p.min;
-          const label = p.service ? 'Servicio' : stock === 0 ? 'Agotado' : `${stock} en stock`;
+          const label = p.service ? 'Servicio' : stock <= 0 ? 'Agotado' : `${stock} en stock`;
           return (
             <button key={p.id} className="product-card" data-product={p.id} aria-label={`Agregar ${p.name}`} onClick={() => addProduct(p)}>
               <span className="product-visual">

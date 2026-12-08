@@ -1,7 +1,7 @@
 import type { OutboxRow } from './db';
 
 export interface LegacyRejection {
-  code: 'STOCK' | 'CREDIT' | 'FOLIO' | 'SERVER' | 'INVALID';
+  code: 'STOCK' | 'CREDIT' | 'FOLIO' | 'SERVER' | 'INVALID' | 'MISSING';
   message: string;
   action: string;
 }
@@ -36,6 +36,30 @@ export const REJECTIONS: Record<LegacyRejection['code'], LegacyRejection> = {
     code: 'INVALID',
     message: 'El servidor no aceptó los datos de la venta.',
     action: 'La venta sigue guardada en este equipo. Avisa al administrador con el folio para revisar el rechazo.'
+  },
+  MISSING: {
+    code: 'MISSING',
+    message: 'La operación ya no está en este equipo; no se envió al servidor.',
+    action: 'Verifica en el sistema actual si existe; si no, descártala con autorización de gerente y vuelve a capturarla.'
+  }
+};
+
+/** Mismos rechazos con el texto para pagos (abonos a crédito y apartados). */
+export const PAYMENT_REJECTIONS: Pick<Record<LegacyRejection['code'], LegacyRejection>, 'SERVER' | 'INVALID' | 'MISSING'> = {
+  SERVER: {
+    code: 'SERVER',
+    message: 'El servidor no pudo guardar el pago después de varios intentos.',
+    action: 'El pago sigue guardado en este equipo. Reintenta más tarde o avisa al administrador; no se descarta.'
+  },
+  INVALID: {
+    code: 'INVALID',
+    message: 'El servidor no aceptó los datos del pago.',
+    action: 'El pago sigue guardado en este equipo. Avisa al administrador con el folio para revisar el rechazo.'
+  },
+  MISSING: {
+    code: 'MISSING',
+    message: 'El pago ya no está en este equipo; no se envió al servidor.',
+    action: 'Verifica el abono en el sistema actual; si no existe, descártalo con autorización de gerente y vuelve a capturarlo.'
   }
 };
 

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedIfEmpty } from './seed';
 import { db } from './db';
 import { recepcionDe, registrarRecepcion } from './guiaRecepcionService';
 
@@ -7,9 +8,10 @@ const lineas = [
   { idmaeddo: 1, codigo: 'A', descripcion: 'UNO', cantidad: 10, unidad: 'PZ' },
   { idmaeddo: 2, codigo: 'B', descripcion: 'DOS', cantidad: 2, unidad: 'PZ' }
 ];
-const base = { companyId: 'bdc', guia, lineas, receivedBy: 'Ana', receivedByCode: 'JCR' };
+const base = { companyId: 'bdc', branch: 'principal' as const, guia, lineas, receivedBy: 'Ana', receivedByCode: 'JCR' };
 
-beforeEach(async () => { await db.guiaRecepciones.clear(); await db.audit.clear(); });
+beforeAll(async () => { await seedIfEmpty(); });
+beforeEach(async () => { await db.guiaRecepciones.clear(); await db.audit.clear(); await db.outbox.clear(); });
 
 describe('registrarRecepcion', () => {
   it('guarda lo recibido (igual) y audita', async () => {
@@ -17,6 +19,7 @@ describe('registrarRecepcion', () => {
     expect(r.ok).toBe(true);
     expect((await recepcionDe('bdc', 77))?.estado).toBe('completa');
     expect(await db.audit.toArray()).toMatchObject([{ action: 'guia_receive', entity: 'DGS1' }]);
+    expect(await db.outbox.toArray()).toMatchObject([{ type: 'reception', idempotencyKey: 'reception:bdc:77', status: 'pending' }]);
   });
 
   it('cantidad mayor a la guía se rechaza y no guarda', async () => {

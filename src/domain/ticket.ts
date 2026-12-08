@@ -18,8 +18,10 @@ export interface TicketInput {
   change: number;
   /** Lista de precio del cliente (p. ej. «Taller 15%») para rotular el descuento. */
   priceListName?: string;
-  /** Tipo de ticket: venta de contado (por defecto), venta a crédito o apartado. */
-  kind?: 'sale' | 'credit' | 'layaway';
+  /** Tipo de ticket: venta de contado (por defecto), venta a crédito, apartado o venta enviada a caja sin pago. */
+  kind?: 'sale' | 'credit' | 'layaway' | 'caja';
+  /** Enviar a caja: nombre de quien compra; se imprime al final del ticket. */
+  observation?: string;
   /** Datos de la cuenta por cobrar (crédito/apartado); importes en centavos, fecha ISO `YYYY-MM-DD`. */
   account?: { terms?: string; dueDate?: string; methodLabel?: string; deposit?: number; balance?: number; customerBalance?: number };
 }
@@ -144,7 +146,7 @@ export function renderTicket(t: TicketInput, columns: number = TICKET_COLUMNS): 
   const dueFmt = (iso?: string) => (iso ? new Intl.DateTimeFormat('es-MX', { dateStyle: 'short' }).format(new Date(iso.slice(0, 10) + 'T12:00:00')) : '');
   const out: string[] = [
     ...center_(t.legalName), ...center_('RFC ' + t.rfc), ...center_(t.branchName), rule_(),
-    ...(kind === 'credit' ? [...center_('VENTA A CREDITO'), rule_()] : kind === 'layaway' ? [...center_('APARTADO'), rule_()] : []),
+    ...(kind === 'credit' ? [...center_('VENTA A CREDITO'), rule_()] : kind === 'layaway' ? [...center_('APARTADO'), rule_()] : kind === 'caja' ? [...center_('PAGAR EN CAJA'), rule_()] : []),
     row_('Folio: ' + t.folio, dateFmt.format(t.date)),
     ...wrap_(`${t.register} · Cajero: ${t.cashier}`),
     ...wrap_('Cliente: ' + t.customerName), rule_()
@@ -173,10 +175,13 @@ export function renderTicket(t: TicketInput, columns: number = TICKET_COLUMNS): 
       row_('Saldo pendiente', formatMoney(acc.balance ?? Math.max(0, total - paid))));
     if (acc.dueDate) out.push(row_('Fecha limite', dueFmt(acc.dueDate)));
     out.push(...wrap_('Sin recargos ni mora. El anticipo no se pierde. La mercancia queda reservada.'));
+  } else if (kind === 'caja') {
+    out.push(rule_(), row_('Por pagar en caja', formatMoney(total)), ...wrap_('Presente este ticket en caja para pagar.'));
   } else {
     for (const p of t.payments.filter((x) => x.amount > 0)) out.push(row_(p.method === 'voucher' && p.voucherId ? `Devolución ${p.voucherId}` : METHOD_LABEL[p.method], formatMoney(p.amount)));
     if (t.change > 0) out.push(row_('Cambio', formatMoney(t.change)));
   }
   out.push(rule_(), ...center_(kind === 'sale' ? 'Gracias por su compra' : 'Gracias por su preferencia'), ...center_('Este ticket no es un CFDI.'));
+  if (kind === 'caja' && t.observation) out.push(rule_(), ...wrap_('Nombre de quien compra: ' + t.observation));
   return out;
 }

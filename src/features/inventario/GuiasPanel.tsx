@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatFechaGuia, type GuiaLinea, type GuiaTraslado } from '../../api/guias';
-import { recepcionesDe, registrarRecepcion } from '../../data/guiaRecepcionService';
-import type { GuiaRecepcion } from '../../data/types';
+import { enviosDe, recepcionesDe, reenviarRecepcion, registrarRecepcion, type EnvioRecepcion } from '../../data/guiaRecepcionService';
+import type { BranchKey, GuiaRecepcion } from '../../data/types';
 import { ESTADO_RECEPCION, evaluarRecepcion, lineKey } from '../../domain/guiaRecepcion';
+import { useConnection } from '../../stores/connection';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
 import { SidePanel } from '../../ui/SidePanel';
@@ -11,6 +12,12 @@ import { useGuiaDetalle, useGuias } from './useGuias';
 
 const stamp = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** Etiqueta del envío al servidor de una recepción ya registrada. */
+function envioTag(r: GuiaRecepcion, e?: EnvioRecepcion) {
+  if (r.sentAt || e?.status === 'done') return <span className="tag ok" title={r.serverFolio ? `Folio del servidor: ${r.serverFolio}` : undefined}>Enviada</span>;
+  if (e?.status === 'rejected') return <span className="tag danger" title={e.message}>Rechazada</span>;
+  return <span className="tag info">Pendiente de enviar</span>;
+}
 const TAG = { completa: 'ok', parcial: 'warn', sin_recibir: 'warn' } as const;
 
 /** Guías de traslado hacia la sucursal del cajero: «Ver» abre el detalle donde se registra lo recibido por partida. */
@@ -23,10 +30,14 @@ export function GuiasPanel({ kosu }: { kosu: string | undefined }) {
   const totalPiezas = detalle.lineas.reduce((s, l) => s + l.cantidad, 0);
 
   const [recepciones, setRecepciones] = useState<Map<number, GuiaRecepcion>>(new Map());
+  const [envios, setEnvios] = useState<Map<number, EnvioRecepcion>>(new Map());
+  const pending = useConnection((c) => c.pending); // cambia al enviarse o rechazarse una operación
   const loadRecepciones = useCallback(async () => {
-    setRecepciones(new Map((await recepcionesDe(ctx.companyId)).map((r) => [r.idmaeedo, r])));
+    const rows = await recepcionesDe(ctx.companyId);
+    setRecepciones(new Map(rows.map((r) => [r.idmaeedo, r])));
+    setEnvios(await enviosDe(ctx.companyId, rows.map((r) => r.idmaeedo)));
   }, [ctx.companyId]);
-  useEffect(() => { void loadRecepciones(); }, [loadRecepciones]);
+  useEffect(() => { void loadRecepciones(); }, [loadRecepciones, pending]);
 
   return (
     <>
@@ -56,7 +67,7 @@ export function GuiasPanel({ kosu }: { kosu: string | undefined }) {
                       <td>{g.elaboro || '—'}</td>
                       <td className="num">{g.partidas}</td>
                       <td className="num">{g.piezas}</td>
-                      <td>{r ? <span className={'tag ' + TAG[r.estado]}>{ESTADO_RECEPCION[r.estado]}</span> : <span className="tag info">Por recibir</span>}</td>
+                      <td>{r ? <><span className={'tag ' + TAG[r.estado]}>{ESTADO_RECEPCION[r.estado]}</span> {envioTag(r, envios.get(g.idmaeedo))}</> : <span className="tag info">Por recibir</span>}</td>
                       <td><button className="btn btn-outline btn-sm" type="button" aria-label={`Ver guía ${g.folio}`} onClick={() => setSel(g)}>{r ? 'Ver' : 'Recibir'}</button></td>
                     </tr>
                   );
@@ -80,8 +91,9 @@ export function GuiasPanel({ kosu }: { kosu: string | undefined }) {
         {sel && detalle.lineas.length > 0 && (
           <RecepcionForm
             key={sel.idmaeedo} guia={sel} lineas={detalle.lineas} recepcion={recepciones.get(sel.idmaeedo) ?? null}
-            companyId={ctx.companyId} userName={ctx.user.name} userCode={ctx.user.username}
-            onSaved={async () => { await loadRecepciones(); show(`Recepción de la guía ${sel.folio} registrada.`); }}
+            companyId={ctx.companyId} branch={ctx.branchKey} envio={envios.get(sel.idmaeedo)} userName={ctx.user.name} userCode={ctx.user.username}
+            onSaved={async () => { await loadRecepciones(); show(`Recepción de la guía ${sel.folio} registrada; se enviará al servidor.`); }}
+            onRetry={async () => { await reenviarRecepcion(ctx.companyId, sel.idmaeedo); await loadRecepciones(); }}
           />
         )}
         {!detalle.loading && !detalle.error && sel && detalle.lineas.length === 0 && <p className="panel-sub">La guía no trae partidas.</p>}
@@ -90,8 +102,8 @@ export function GuiasPanel({ kosu }: { kosu: string | undefined }) {
   );
 }
 
-function RecepcionForm({ guia, lineas, recepcion, companyId, userName, userCode, onSaved }: {
-  guia: GuiaTraslado; lineas: GuiaLinea[]; recepcion: GuiaRecepcion | null; companyId: string; userName: string; userCode?: string; onSaved(): Promise<void>;
+function RecepcionForm({ guia, lineas, recepcion, companyId, branch, envio, userName, userCode, onSaved, onRetry }: {
+  guia: GuiaTraslado; lineas: GuiaLinea[]; recepcion: GuiaRecepcion | null; companyId: string; branch: BranchKey; envio?: EnvioRecepcion; userName: string; userCode?: string; onSaved(): Promise<void>; onRetry(): Promise<void>;
 }) {
   const [capturado, setCapturado] = useState<Record<string, string>>({});
   const [nota, setNota] = useState('');
@@ -105,7 +117,11 @@ function RecepcionForm({ guia, lineas, recepcion, companyId, userName, userCode,
     const faltan = recepcion.lineas.reduce((s, l) => s + (l.esperada - l.recibida), 0);
     return (
       <>
-        <div className="callout"><Icon name="i-info" /><p><span className={'tag ' + TAG[recepcion.estado]}>{ESTADO_RECEPCION[recepcion.estado]}</span> Registrada por {recepcion.receivedByCode ?? recepcion.receivedBy} el {stamp.format(new Date(recepcion.receivedAt))}.{recepcion.nota ? ` Motivo: ${recepcion.nota}` : ''}</p></div>
+        <div className="callout"><Icon name="i-info" /><p><span className={'tag ' + TAG[recepcion.estado]}>{ESTADO_RECEPCION[recepcion.estado]}</span> Registrada por {recepcion.receivedByCode ?? recepcion.receivedBy} el {stamp.format(new Date(recepcion.receivedAt))}.{recepcion.nota ? ` Motivo: ${recepcion.nota}` : ''} {envioTag(recepcion, envio)}</p></div>
+        {!recepcion.sentAt && envio?.status === 'rejected' && (
+          <div className="callout"><Icon name="i-info" /><p>El servidor rechazó la recepción: {envio.message} <button className="btn btn-outline btn-sm" type="button" onClick={() => void onRetry()}>Reintentar</button></p></div>
+        )}
+        {!recepcion.sentAt && !envio && <p className="panel-sub">Aún no se ha enviado al servidor. <button className="btn btn-outline btn-sm" type="button" onClick={() => void onRetry()}>Enviar ahora</button></p>}
         <div className="table-scroll">
           <table className="data-table doc-lines-table">
             <thead><tr><th>Código</th><th>Descripción</th><th className="num">Guía</th><th className="num">Recibida</th><th className="num">Diferencia</th><th>Unidad</th></tr></thead>
@@ -127,7 +143,7 @@ function RecepcionForm({ guia, lineas, recepcion, companyId, userName, userCode,
   const confirm = async () => {
     setSaving(true); setError('');
     try {
-      const r = await registrarRecepcion({ companyId, guia, lineas, capturado, nota, receivedBy: userName, receivedByCode: userCode });
+      const r = await registrarRecepcion({ companyId, branch, guia, lineas, capturado, nota, receivedBy: userName, receivedByCode: userCode });
       if (!r.ok) { setError(r.error); return; }
       await onSaved();
     } finally { setSaving(false); }
@@ -138,7 +154,7 @@ function RecepcionForm({ guia, lineas, recepcion, companyId, userName, userCode,
     <>
       <div className="transfer-tools" style={{ marginBottom: 8 }}>
         <button className="btn btn-outline btn-sm" type="button" onClick={() => fill((l) => String(l.cantidad))}>Recibir todo</button>
-        <button className="btn btn-outline btn-sm" type="button" onClick={() => fill(() => '0')}>No recibí nada</button>
+        <button className="btn btn-outline btn-sm" type="button" onClick={() => fill(() => '0')}>Nada llegó (todas las partidas)</button>
       </div>
       <div className="table-scroll">
         <table className="data-table doc-lines-table">
@@ -159,6 +175,7 @@ function RecepcionForm({ guia, lineas, recepcion, companyId, userName, userCode,
                       aria-invalid={!!err} value={capturado[k] ?? ''} placeholder="0" onChange={(e) => set(k, e.target.value)}
                     />
                     <button className="btn btn-outline btn-sm" type="button" title="Recibió lo que dice la guía" aria-label={`Recibí todo de ${l.codigo}`} onClick={() => set(k, String(l.cantidad))}>Todo</button>
+                    <button className="btn btn-outline btn-sm" type="button" title="La mercancía de esta partida no llegó" aria-label={`No llegó ${l.codigo}`} aria-pressed={capturado[k] === "0"} style={capturado[k] === "0" ? { borderColor: "var(--red)", color: "var(--red)" } : undefined} onClick={() => set(k, "0")}>No llegó</button>
                     {err && <span className="cell-sub" style={{ color: "var(--red)" }} role="alert">{err}</span>}
                   </td>
                   <td className="num">{v == null ? '—' : v < l.cantidad ? <strong style={{ color: "#7A5410" }}>−{Math.round((l.cantidad - v) * 1000) / 1000}</strong> : '0'}</td>

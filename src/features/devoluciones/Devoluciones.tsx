@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { repos } from '../../data/repositories';
 import { norm } from '../../data/seed/helpers';
-import { registerReturn } from '../../data/returnService';
+import { registerReturn, UNPAID_RETURN } from '../../data/returnService';
 import { printer } from '../../data/printer';
 import { returnTickets } from './returnTickets';
 import type { PayMethod, ProductRecord, Sale } from '../../data/types';
@@ -73,7 +73,8 @@ export function Devoluciones() {
   const exchangePieces = exchangeLines.reduce((s, e) => s + e.qty, 0);
   const settlement = resolution === 'exchange' ? settleExchange(returned, exchangeValue) : resolution === 'credit' ? { kind: 'even' as const, amount: 0 } : { kind: 'refund' as const, amount: returned };
   const isPublic = !sale || sale.customerId === 'public';
-  const canSubmit = pieces > 0 && (resolution === 'refund' || (resolution === 'credit' && !isPublic) || (resolution === 'exchange' && exchangePieces > 0));
+  const unpaid = sale?.method === 'caja';
+  const canSubmit = !unpaid && pieces > 0 && (resolution === 'refund' || (resolution === 'credit' && !isPublic) || (resolution === 'exchange' && exchangePieces > 0));
 
   const stepQty = (i: number, delta: number) => {
     if (!sale) return;
@@ -278,6 +279,9 @@ export function Devoluciones() {
                   </div>
                   {sale.status === 'Facturado' && (
                     <div className="return-invoice-note"><Icon name="i-invoice" /><span>Ticket facturado: se generará una nota de crédito por el importe devuelto.</span></div>
+                  )}
+                  {unpaid && (
+                    <div className="return-invoice-note" id="returnUnpaidNote"><Icon name="i-info" /><span>{UNPAID_RETURN}</span></div>
                   )}
                   <div className="return-total-row"><span>{label}</span><strong id="returnTotal">{formatMoney(resolution === 'exchange' ? settlement.amount : returned)}</strong></div>
                   <button className="btn btn-primary btn-block" id="registerReturn" disabled={!canSubmit} onClick={() => { setPin(''); setPinError(''); setAuthOpen(true); }}>

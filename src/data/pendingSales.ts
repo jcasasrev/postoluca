@@ -6,6 +6,7 @@ import type { CartLine } from '../domain/types';
 import { useConnection } from '../stores/connection';
 import { useSession } from '../stores/session';
 import { useShift } from '../stores/shift';
+import { turnoOf } from './outbox';
 import { repos } from './repositories';
 import type { BranchKey } from './types';
 
@@ -33,7 +34,7 @@ async function apiParts() {
   const { posnbr, catalogSource } = await import('../api');
   const m = useSession.getState().user?.modality;
   const { kosu, kobo } = catalogSource();
-  return { posnbr, kosu, kobo, caja: m?.register ?? '', modalidad: m?.code ?? '', cajero: useSession.getState().user?.name ?? '', kofu: useSession.getState().user?.username ?? '' };
+  return { posnbr, kosu, kobo, caja: m?.register ?? '', modalidad: m?.code ?? '', cajero: useSession.getState().user?.name ?? '', kofu: useSession.getState().user?.username ?? '', turno: turnoOf({ turno: useSession.getState().user?.turno?.id }) };
 }
 
 /** Datos completos (nombres, unidades, cliente) de una venta pendiente local para armar el cuerpo del servidor. */

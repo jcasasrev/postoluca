@@ -2,7 +2,11 @@ import { splitIva } from '../domain/money';
 import type { Sale, SaleLine } from '../data/types';
 
 /** Contexto del equipo/usuario que graba la venta. */
-export interface VentaContext { kosu: string; kobo: string; caja: string; modalidad: string; cajero: string; /** KOFU: código de funcionario del cajero. */ kofu: string }
+export interface VentaContext {
+  kosu: string; kobo: string; caja: string; modalidad: string; cajero: string; /** KOFU: código de funcionario del cajero. */ kofu: string;
+  /** Turno elegido al iniciar sesión (`idTurno`); sin él se manda el contador local de aperturas. */
+  turno?: number;
+}
 
 /** Cuerpo de `POST /ventas/`. Importes en pesos (la BD del sistema actual); el POS envía el folio y la clave de idempotencia. */
 export interface VentaBody {
@@ -12,6 +16,14 @@ export interface VentaBody {
   tipodoc: 'CONTADO' | 'CREDITO' | 'APARTADO';
   /** `lven`: lista de precios del cliente (público en general: TABPPZ1P). */
   cliente: { codigo: string; rfc: string; nombre: string; lven: string };
+  /** Suma de las cantidades de todas las partidas (10 cámaras + 5 llantas = 15). */
+  totalarticulos: number;
+  /** Estado del documento: siempre 'C'. */
+  esdo: 'C';
+  /** Estado de pago: 'P' pendiente; 'C' cuando los pagos cubren el 100 % del total. */
+  espgdo: 'P' | 'C';
+  /** Valor abonado: total de los pagos (lo que abona al documento, sin el cambio), en pesos. */
+  vaabdo: number;
   subtotal: number; descuento: number; iva: number; total: number; cambio: number; vencimiento?: string;
   /** Días al vencimiento del cliente: público 0, mayoreo sus días de crédito, apartado su plazo. */
   diasvencimiento: number;
@@ -23,6 +35,8 @@ export interface VentaBody {
     codigo: string; descripcion: string; cantidad: number; precio: number; descuento: number; precioLista?: number; importe: number;
     iva: number; subtotal: number; preciosiniva: number; unidad1: string; unidad2: string; udtrpr: number; rludpr: number;
   }>;
+  /** Enviar a caja: nombre de quien compra (venta CONTADO sin pagos, se cobra después en caja). */
+  observacion?: string;
   /** `monto` = lo recibido; `cambio` = lo devuelto de ese pago (solo efectivo); `importe` = lo que abona al documento (monto − cambio). */
   pagos: Array<{ /** `tidp`: tipo de pago (EFE, TAR, TRA, NCV = nota de crédito de venta/devolución). */ tidp: 'EFE' | 'TAR' | 'TRA' | 'NCV'; forma: 'EFECTIVO' | 'TARJETA' | 'TRANSFERENCIA' | 'NCV'; monto: number; importe: number; cambio: number; banco?: string; referencia?: string; /** Con `NCV`: folio de la devolución cuyo saldo a favor se aplica. */ documento?: string }>;
 }
@@ -57,17 +71,23 @@ export function ventaBody(sale: Sale, ctx: VentaContext): VentaBody {
   const credit = sale.method === 'credit';
   const kind = sale.origin === 'layaway' ? 'APARTADO' : credit ? 'CREDITO' : 'CONTADO';
   const { partidas, subtotal, iva } = buildPartidas(sale.lines);
+  const pagosBody = pagos(sale);
+  // En centavos para comparar sin errores de flotante.
+  const abonado = pagosBody.reduce((t, p) => t + Math.round(p.importe * 100), 0);
   return {
+    esdo: 'C', espgdo: abonado >= Math.round(sale.total) && sale.total > 0 ? 'C' : 'P', vaabdo: pesos(abonado),
     folio: sale.id, fecha: sale.createdAt, sucursal: ctx.kosu, bodega: ctx.kobo, caja: ctx.caja, modalidad: ctx.modalidad, cajero: ctx.cajero, kofu: ctx.kofu,
-    turno: sale.shiftNumber, tipo: kind, tipodoc: kind,
+    turno: ctx.turno ?? sale.shiftNumber, tipo: kind, tipodoc: kind,
     // Público en general: código interno C + sucursal + 0000 (solo para el servidor; localmente sigue siendo 'public').
     cliente: { codigo: sale.customerId === 'public' ? `C${ctx.kosu}0000` : sale.customerId, rfc: sale.rfc, nombre: sale.customerName, lven: sale.priceList || (sale.customerId === 'public' ? PUBLIC_LVEN : '') },
+    totalarticulos: Math.round(partidas.reduce((t, p) => t + p.cantidad, 0) * 1000) / 1000,
     subtotal: pesos(subtotal), descuento: pesos(sale.discount ?? 0), iva: pesos(iva), total: pesos(sale.total), cambio: pesos(sale.change ?? 0),
     ...(credit && sale.creditDue ? { vencimiento: sale.creditDue } : {}),
     diasvencimiento: sale.creditDays ?? 0,
     partidas,
-    // Crédito: sin pagos (no se recibió dinero). Apartado: el anticipo es un pago más (viaja en `sale.payments`).
-    pagos: pagos(sale)
+    ...(sale.observation ? { observacion: sale.observation } : {}),
+    // Crédito y Enviar a caja: sin pagos (no se recibió dinero). Apartado: el anticipo es un pago más (viaja en `sale.payments`).
+    pagos: pagosBody
   };
 }
 

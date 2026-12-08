@@ -3,6 +3,7 @@ import { activeBranchKey, useCompany } from '../../stores/company';
 import type { Branch } from '../../data/types';
 import { useSession, type User } from '../../stores/session';
 import { useShift } from '../../stores/shift';
+import { VENDER_SIN_EXISTENCIA } from './saleMode';
 
 /** Sucursal activa con los datos reales de la modalidad (sucursal y caja del backend) cuando el usuario la tiene. */
 export function branchOf(base: Branch | undefined, user: Pick<User, 'name' | 'modality'>): Branch | undefined {
@@ -21,6 +22,7 @@ export function useSaleContext() {
   const branch = branchOf(base, user);
   return {
     user, companyId, company, branchKey, branch, shift,
-    allowNoStock: can(user.role, 'sell_without_stock')
+    // La variable de entorno habilita a todos; si está apagada decide el permiso del rol.
+    allowNoStock: VENDER_SIN_EXISTENCIA || can(user.role, 'sell_without_stock')
   };
 }

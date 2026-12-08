@@ -51,6 +51,27 @@ describe('cuerpo de POST /ventas/', () => {
     expect(b.subtotal + b.iva).toBeCloseTo(b.total, 2);
   });
 
+  it('totalarticulos es la suma de las cantidades de todas las partidas', async () => {
+    const s = await sale(3);
+    const stored = (await repos.sale.byId('bdc', s.id))!;
+    const two = { ...stored, lines: [{ ...stored.lines[0], qty: 10 }, { ...stored.lines[0], productId: 'b2', qty: 5 }] };
+    expect(ventaBody(two, { ...ctx, cajero: 'Ana', kofu: 'JCR' }).totalarticulos).toBe(15);
+    expect(ventaBody(stored, { ...ctx, cajero: 'Ana', kofu: 'JCR' }).totalarticulos).toBe(3);
+  });
+
+  it('esdo es C; espgdo es C solo si los pagos cubren el total; vaabdo es lo abonado (sin cambio)', async () => {
+    const s = await sale(2); // total 298, pago 400 en efectivo, cambio 102
+    const stored = (await repos.sale.byId('bdc', s.id))!;
+    const c = { ...ctx, cajero: 'Ana', kofu: 'JCR' };
+    expect(ventaBody(stored, c)).toMatchObject({ esdo: 'C', espgdo: 'C', vaabdo: 298 });
+    const mixto = { ...stored, change: 0, payments: [{ method: 'cash' as const, amount: 10000 }, { method: 'card' as const, amount: 19800 }] };
+    expect(ventaBody(mixto, c)).toMatchObject({ esdo: 'C', espgdo: 'C', vaabdo: 298 });
+    const parcial = { ...stored, change: 0, payments: [{ method: 'cash' as const, amount: 5000 }] };
+    expect(ventaBody(parcial, c)).toMatchObject({ esdo: 'C', espgdo: 'P', vaabdo: 50 });
+    const credito = { ...stored, change: 0, payments: [] };
+    expect(ventaBody(credito, c)).toMatchObject({ esdo: 'C', espgdo: 'P', vaabdo: 0 });
+  });
+
   it('convierte centavos a pesos con IVA incluido, partidas y pagos', async () => {
     const s = await sale(2);
     const b = ventaBody((await repos.sale.byId('bdc', s.id))!, { ...ctx, cajero: 'Ana', kofu: 'JCR' });

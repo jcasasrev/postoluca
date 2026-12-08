@@ -43,7 +43,7 @@ describe('salesByPayment', () => {
   const scoped = filterSales(sales, { companyId: 'bdc', branch: 'principal', day });
   it('reparte el pago mixto por forma y la suma iguala el total vendido', () => {
     const r = salesByPayment(scoped);
-    expect(r).toEqual({ cash: 140000, card: 100000, transfer: 30000, credit: 20000, voucher: 0 });
+    expect(r).toEqual({ cash: 140000, card: 100000, transfer: 30000, credit: 20000, voucher: 0, caja: 0 });
     expect(r.cash + r.card + r.transfer + r.credit).toBe(summarize(scoped).total);
   });
 });
@@ -84,5 +84,12 @@ describe('exportCsv', () => {
   });
   it('une filas con salto de línea', () => {
     expect(exportCsv([['x', '1'], ['y', '2']])).toBe('x,1\ny,2');
+  });
+});
+
+describe('salesByPayment con ventas enviadas a caja', () => {
+  it('las ventas sin cobrar van a su propio renglón, no a efectivo', () => {
+    const r = salesByPayment([mk({ id: 'k', method: 'caja', total: 50000 })]);
+    expect(r).toMatchObject({ cash: 0, caja: 50000 });
   });
 });

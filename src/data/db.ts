@@ -7,7 +7,7 @@ import type {
 export interface OutboxRow {
   id: string;
   idempotencyKey: string;
-  type: 'sale' | 'return' | 'payment' | 'cash' | 'invoice' | 'transfer' | 'shift' | 'inventory' | 'intercompany';
+  type: 'sale' | 'return' | 'payment' | 'cash' | 'invoice' | 'transfer' | 'shift' | 'inventory' | 'intercompany' | 'reception';
   companyId: string;
   payload: unknown;
   status: 'pending' | 'rejected' | 'done' | 'cancelled';

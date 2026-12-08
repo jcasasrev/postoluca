@@ -268,6 +268,11 @@ body.auth-in .login { display: none; }
 .login-input > svg { width: 17px; height: 17px; flex: none; color: var(--muted-soft); }
 .login-input input { flex: 1; min-width: 0; height: 100%; padding: 0; font-size: 13.5px; background: transparent; border: 0; outline: 0; }
 .login-input input::placeholder { color: #8F9BB1; }
+/* Modalidad y turno: desplegable nativo sin flecha propia (la pone el ícono i-chevron-down) */
+.login-input select { flex: 1; min-width: 0; height: 100%; padding: 0; font: inherit; font-size: 13.5px; color: inherit; background: transparent; border: 0; outline: 0; cursor: pointer; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; }
+.login-input select:disabled { color: #8F9BB1; cursor: default; }
+.login-input select ~ svg { width: 13px; height: 13px; pointer-events: none; }
+.login-input:has(select:disabled) { background: var(--sage-050); }
 .login-eye {
   display: grid;
   place-items: center;
@@ -354,7 +359,7 @@ body.auth-in .login { display: none; }
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 2px; }
 .brand-mark { width: 34px; height: 34px; color: var(--ticket); flex: none; }
-.brand-word { display: block; font-family: var(--font-display); font-size: 27px; line-height: .95; letter-spacing: -.015em; font-weight: 700; color: #F3F5F8; }
+.brand-word { display: block; font-family: var(--font-display); font-size: 21px; line-height: .95; letter-spacing: -.015em; font-weight: 700; color: #F3F5F8; white-space: nowrap; }
 .brand-sub { display: block; margin-top: 4px; font-size: 10.5px; color: #9AA5B9; letter-spacing: .015em; }
 
 .company-switch {
@@ -750,6 +755,18 @@ body.auth-in .login { display: none; }
 .ticket-toggle svg { width: 17px; height: 17px; }
 .ticket-toggle-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; font-size: 9.5px; color: var(--accent-900); background: var(--lime); border-radius: 99px; }
 .ticket-toggle strong { padding-left: 4px; font-size: 12px; font-variant-numeric: tabular-nums; border-left: 1px solid rgba(255, 255, 255, .22); }
+/* Barra de cobro (solo pantallas chicas): lo vendido, el total y Cobrar siempre a la mano. */
+.sale-bar { display: none; }
+.sale-bar-summary { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 52px; padding: 0 6px; text-align: left; }
+.sale-bar-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--accent-800); background: var(--sage-100); border-radius: 12px; }
+.sale-bar-icon svg { width: 22px; height: 22px; }
+.sale-bar-count { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; font-size: 11px; color: #fff; background: var(--accent-700); border-radius: 99px; }
+.sale-bar-text { display: flex; flex-direction: column; min-width: 0; }
+.sale-bar-label { font-size: 12px; color: var(--muted); }
+.sale-bar-total { font-family: var(--font-display); font-size: 22px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sale-bar-pay { flex: none; min-width: 120px; height: 52px; padding: 0 22px; font-size: 16px; font-weight: 600; color: #F7F9FB; background: var(--accent-700); border-radius: 12px; }
+.sale-bar-pay:hover { background: var(--accent-hover); }
+.sale-bar-pay:disabled { opacity: .45; }
 .drawer-backdrop { position: fixed; inset: 0; z-index: 65; background: rgba(8, 22, 52, .45); }
 
 /* ---------- generic page heads, panels, tables ---------- */
@@ -1750,8 +1767,8 @@ select.text-input { appearance: auto; }
 @media (max-width: 1280px) {
   .app { grid-template-columns: 80px minmax(0, 1fr); }
   .sidebar { padding: 16px 10px 12px; align-items: center; }
-  .brand { padding: 0 0 2px; justify-content: center; }
-  .brand > div, .company-switch-text, .company-switch .chev, .context-row div, .nav-label, .nav-item span, .nav-kbd, .nav-badge, .sync-card, .printer-line, .user-card-text, .user-card .icon-btn { display: none; }
+  .sidebar .brand { padding: 0 0 2px; justify-content: center; }
+  .sidebar .brand > div, .company-switch-text, .company-switch .chev, .context-row div, .nav-label, .nav-item span, .nav-kbd, .nav-badge, .sync-card, .printer-line, .user-card-text, .user-card .icon-btn { display: none; }
   .brand-mark { width: 32px; height: 32px; }
   .company-switch { justify-content: center; width: 44px; height: 44px; margin-top: 14px; padding: 0; }
   .company-icon { width: 30px; height: 30px; background: transparent; }
@@ -1778,16 +1795,43 @@ select.text-input { appearance: auto; }
     right: 0;
     bottom: 0;
     z-index: 70;
-    width: min(408px, 100vw);
+    left: 0;
+    justify-content: flex-end;
+    width: 100vw;
     height: auto;
     padding: 12px;
     background: rgba(8, 22, 52, .42);
     transform: translateX(103%);
-    transition: transform .24s cubic-bezier(.2, .8, .2, 1);
+    visibility: hidden; /* cerrado: fuera del orden de tabulación y del lector de pantalla */
+    transition: transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .24s;
   }
-  .ticket-rail.is-open { transform: none; }
-  .ticket-paper { height: 100%; border-radius: var(--radius-m); }
-  .ticket-close { display: grid; }
+  .ticket-rail.is-open { transform: none; visibility: visible; transition-delay: 0s; }
+  .ticket-paper { width: min(420px, 100%); height: 100%; border-radius: var(--radius-m); }
+  .ticket-close { display: grid; width: 40px; height: 40px; }
+  /* Táctil: objetivos de al menos 40 px y texto legible dentro del ticket */
+  .ticket-head { padding-right: 62px; }
+  .ticket-label, .ticket-meta, .ticket-customer-label, .ticket-customer-meta, .ticket-unit, .total-tax, .total-label, .summary-row, .summary-row strong { font-size: 12px; }
+  .ticket-folio { font-size: 19px; }
+  .ticket-customer { min-height: 52px; }
+  .ticket-customer-name { font-size: 14px; }
+  .ticket-line-name, .ticket-line-amount { font-size: 14px; }
+  .qty-stepper { height: 40px; }
+  .qty-btn { width: 40px; height: 38px; }
+  .qty-btn svg { width: 15px; height: 15px; }
+  .qty-value { min-width: 28px; font-size: 14px; }
+  .ticket-remove { width: 40px; height: 40px; }
+  .ticket-remove svg { width: 17px; height: 17px; }
+  .pay-btn { height: 54px; font-size: 16px; }
+  .pay-secondary .btn { min-height: 44px; font-size: 13px; }
+  .ticket-note { font-size: 10px; }
+  .sale-bar {
+    display: flex; align-items: center; gap: 10px; position: fixed; right: 0; bottom: 0; left: 80px; z-index: 48;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--paper); border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 20px -12px rgba(8, 22, 52, .35);
+  }
+  .sale-bar.is-hidden { display: none; }
+  .view-venta { padding-bottom: 96px; }
+  .toasts { bottom: 90px; }
   .barcode { display: none; }
   .ticket-toggle { display: inline-flex; }
   .ticket-toggle.is-hidden { display: none; }
@@ -1850,7 +1894,8 @@ select.text-input { appearance: auto; }
   .bottom-nav-item svg { width: 18px; height: 18px; }
   .bottom-nav-item.is-active { color: var(--accent-800); background: var(--sage-100); font-weight: 600; }
   .ticket-toggle { bottom: 72px; right: 14px; height: 44px; }
-  .toasts { bottom: 74px; }
+  .sale-bar { left: 0; bottom: 60px; padding-bottom: 8px; }
+  .toasts { bottom: 142px; }
   .catalog-head { align-items: flex-start; flex-direction: column; gap: 10px; }
   .promo-chip { max-width: 100%; }
   .display-md { font-size: 27px; }
@@ -1939,9 +1984,10 @@ select.text-input { appearance: auto; }
   .page-actions .btn { flex: 1 1 auto; }
   .success-amount { font-size: 34px; }
   .quick-cash button { flex: 1 1 auto; }
-  .ticket-rail { width: 100vw; padding: 0; background: transparent; }
-  .ticket-paper { border-radius: 0; border: 0; }
-  .ticket-close { top: 12px; right: 12px; }
+  .ticket-rail { padding: 0; background: transparent; }
+  .ticket-paper { width: 100%; border-radius: 0; border: 0; }
+  .ticket-close { top: 10px; right: 10px; }
+  .sale-bar-pay { min-width: 104px; padding: 0 16px; }
   .layaway-summary, .credit-metrics { grid-template-columns: 1fr; }
   .layaway-summary div, .credit-metrics div { border-right: 0; border-bottom: 1px solid var(--sage-150); }
   .layaway-summary div:last-child, .credit-metrics div:last-child { border-bottom: 0; }

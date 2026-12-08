@@ -29,7 +29,7 @@ export type CompleteSaleResult =
   | { ok: false; reason: 'payment'; error: string };
 
 const LABELS: Record<PayMethod, string> = {
-  cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia', mixed: 'Pago mixto', credit: 'Crédito', voucher: 'Saldo a favor'
+  cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia', mixed: 'Pago mixto', credit: 'Crédito', voucher: 'Saldo a favor', caja: 'Por cobrar en caja'
 };
 
 /** Registra una venta de contado: valida, asigna folio, descuenta stock, actualiza turno y encola en la outbox. */
@@ -38,7 +38,20 @@ export async function completeSale(input: CompleteSaleInput): Promise<CompleteSa
   return atomic(() => completeSaleTx(input, priced));
 }
 
-async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Promise<CompleteSaleResult> {
+export type SendToCajaInput = Omit<CompleteSaleInput, 'payments'> & { /** Nombre de quien compra (obligatorio). */ observation: string };
+
+/**
+ * «Enviar a caja»: registra la venta sin pagos (CONTADO, pago pendiente) para cobrarla después en caja.
+ * Mismo núcleo que `completeSale` (turno, stock, folio, inventario, outbox) pero sin validar pagos ni mover efectivo.
+ */
+export async function sendSaleToCaja(input: SendToCajaInput): Promise<CompleteSaleResult> {
+  const observation = input.observation.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!observation) return { ok: false, reason: 'payment', error: 'Escribe el nombre del cliente.' };
+  const priced = await priceCart(input.companyId, input.lines);
+  return atomic(() => completeSaleTx({ ...input, payments: [] }, priced, { observation }));
+}
+
+async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart, unpaid?: { observation: string }): Promise<CompleteSaleResult> {
   const { companyId, branch, lines } = input;
   if (!lines.length) return { ok: false, reason: 'empty' };
   const shift = await repos.shift.get(companyId, branch);
@@ -60,15 +73,16 @@ async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Pro
 
   const total = priced.total;
   if (!(total > 0)) return { ok: false, reason: 'payment', error: 'El total de la venta debe ser mayor a cero.' };
-  const check = validatePayment(total, input.payments);
+  // Enviar a caja: sin pagos que validar ni saldos a favor que aplicar.
+  const check = unpaid ? { ok: true, change: 0 } : validatePayment(total, input.payments);
   if (!check.ok) return { ok: false, reason: 'payment', error: check.error ?? 'Pago inválido.' };
 
-  const vouchers = await checkCredits(companyId, input.customerId, input.payments);
+  const vouchers = unpaid ? { ok: true as const, used: [] } : await checkCredits(companyId, input.customerId, input.payments);
   if (!vouchers.ok) return { ok: false, reason: 'payment', error: vouchers.error };
   const folio = await repos.folio.next(companyId, branch, 'sale');
   const customer = await repos.customer.byId(companyId, input.customerId);
   const used = input.payments.filter((p) => p.amount > 0);
-  const method: PayMethod = used.length > 1 ? 'mixed' : used[0].method;
+  const method: PayMethod = unpaid ? 'caja' : used.length > 1 ? 'mixed' : used[0].method;
 
   const sale: Sale = {
     id: folio, companyId, branch, createdAt: new Date().toISOString(), customerId: input.customerId,
@@ -80,7 +94,8 @@ async function completeSaleTx(input: CompleteSaleInput, priced: PricedCart): Pro
       unit1: products[i]!.unit1, unit2: products[i]!.unit2, rludpr: products[i]!.rludpr, tipr: products[i]!.tipr
     })),
     payments: used, change: check.change, discount: priced.discount || undefined, creditDays: customerDays(customer?.terms), priceList: customer?.priceList,
-    promotions: priced.applied.length ? priced.applied : undefined
+    promotions: priced.applied.length ? priced.applied : undefined,
+    ...(unpaid ? { observation: unpaid.observation } : {})
   };
   await repos.sale.save(sale);
 

@@ -1,6 +1,6 @@
 import { monotonicFactory } from 'ulid';
 import { db, type OutboxRow } from './db';
-import { REJECTIONS, legacyValidate, type LegacyRejection } from './legacySim';
+import { PAYMENT_REJECTIONS, REJECTIONS, legacyValidate, type LegacyRejection } from './legacySim';
 import { useConnection } from '../stores/connection';
 
 export type { LegacyRejection } from './legacySim';
@@ -43,13 +43,17 @@ let sender: RowSender | null = null;
 let paymentSender: RowSender | null = null;
 let returnSender: RowSender | null = null;
 let pedidoSender: RowSender | null = null;
+let recepcionSender: RowSender | null = null;
+let corteSender: RowSender | null = null;
+export const setCorteSender = (s: RowSender | null) => { corteSender = s; };
 export const setSaleSender = (s: RowSender | null) => { sender = s; };
 export const setPaymentSender = (s: RowSender | null) => { paymentSender = s; };
 export const setReturnSender = (s: RowSender | null) => { returnSender = s; };
 export const setPedidoSender = (s: RowSender | null) => { pedidoSender = s; };
+export const setRecepcionSender = (s: RowSender | null) => { recepcionSender = s; };
 
 /** Enviador real que corresponde a la fila, si hay uno configurado (ventas y pagos se graban en el servidor). */
-const senderFor = (row: OutboxRow): RowSender | null => (isSalePost(row) ? sender : isPaymentPost(row) ? paymentSender : isReturnPost(row) ? returnSender : isPedidoPost(row) ? pedidoSender : null);
+const senderFor = (row: OutboxRow): RowSender | null => (isSalePost(row) ? sender : isPaymentPost(row) ? paymentSender : isReturnPost(row) ? returnSender : isPedidoPost(row) ? pedidoSender : isRecepcionPost(row) ? recepcionSender : isCortePost(row) ? corteSender : null);
 
 /** ¿La fila es una venta que se graba en el servidor? (las filas `sale` de facturación llevan `invoiceId`). */
 export function isSalePost(row: OutboxRow): boolean {
@@ -75,17 +79,45 @@ export function isPedidoPost(row: OutboxRow): boolean {
   return row.type === 'transfer' && p.action === 'request' && typeof p.id === 'string';
 }
 
+/** ¿La fila es la recepción de una guía de traslado que se graba en el servidor? (`payload.idmaeedo`). */
+export function isRecepcionPost(row: OutboxRow): boolean {
+  return row.type === 'reception' && typeof (row.payload as { idmaeedo?: unknown } | null)?.idmaeedo === 'number';
+}
+
+/** ¿La fila es un corte Z que se graba en el servidor? (lleva `payload.snapshot`; las filas anteriores sin foto siguen con el simulador). */
+export function isCortePost(row: OutboxRow): boolean {
+  const p = (row.payload ?? {}) as { action?: unknown; snapshot?: unknown };
+  return row.type === 'shift' && p.action === 'cutZ' && typeof p.snapshot === 'object' && p.snapshot !== null;
+}
+
+let turnoProvider: (() => string | undefined) | null = null;
+/** Turno de la sesión (elegido al iniciar sesión): se graba en cada operación al encolarla, así la cola offline manda el turno con que se hizo. */
+export const setTurnoProvider = (fn: (() => string | undefined) | null) => { turnoProvider = fn; };
+
+/** `payload.turno` (id del backend) → número para el campo `turno` de los cuerpos; undefined si falta o no es numérico (se usa el contador local). */
+export function turnoOf(payload: unknown): number | undefined {
+  const t = (payload as { turno?: unknown } | null)?.turno;
+  const n = typeof t === 'number' ? t : typeof t === 'string' && /^\d+$/.test(t.trim()) ? Number(t.trim()) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function withTurno(payload: unknown): unknown {
+  const turno = turnoProvider?.();
+  if (!turno || !payload || typeof payload !== 'object' || Array.isArray(payload) || 'turno' in payload) return payload;
+  return { ...(payload as Record<string, unknown>), turno };
+}
+
 export async function enqueue(input: EnqueueInput): Promise<OutboxRow> {
   const idempotencyKey = input.idempotencyKey ?? ulid();
   const existing = await db.outbox.where('idempotencyKey').equals(idempotencyKey).first();
   if (existing) return existing;
   const row: OutboxRow = {
-    id: ulid(), idempotencyKey, type: input.type, companyId: input.companyId, payload: input.payload,
+    id: ulid(), idempotencyKey, type: input.type, companyId: input.companyId, payload: withTurno(input.payload),
     status: 'pending', createdAt: input.createdAt ?? new Date().toISOString()
   };
   await db.outbox.add(row);
   await useConnection.getState().refreshPending();
-  if (isSalePost(row) || isPaymentPost(row) || isReturnPost(row) || isPedidoPost(row)) requestDrain();
+  if (isSalePost(row) || isPaymentPost(row) || isReturnPost(row) || isPedidoPost(row) || isRecepcionPost(row) || isCortePost(row)) requestDrain();
   return row;
 }
 
@@ -96,7 +128,7 @@ export const setDrainListener = (fn: ((r: DrainResult) => void) | null) => { lis
 
 /** Programa un envío en segundo plano (tras la transacción de la venta); sin enviador real no hace nada. */
 export function requestDrain(delayMs = 60): void {
-  if (!sender && !paymentSender && !returnSender && !pedidoSender) return;
+  if (!sender && !paymentSender && !returnSender && !pedidoSender && !recepcionSender && !corteSender) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
     void drain()
@@ -143,7 +175,7 @@ async function run(opts: { force?: boolean }): Promise<DrainResult> {
         result.stalled = 'unauthorized';
         break;
       } else if (r.server && attempt >= MAX_SERVER_ATTEMPTS) {
-        const rejection = REJECTIONS.SERVER;
+        const rejection = row.type === 'payment' ? PAYMENT_REJECTIONS.SERVER : REJECTIONS.SERVER;
         const rejectedRow: OutboxRow = { ...base, status: 'rejected', rejection, lastError: r.error, nextAttemptAt: undefined };
         await db.outbox.put(rejectedRow);
         result.rejected.push({ item: rejectedRow, rejection });
@@ -174,7 +206,38 @@ export async function retry(id: string): Promise<void> {
   if (!row) return;
   await db.outbox.put({ ...row, status: 'pending', rejection: undefined, attempts: 0, nextAttemptAt: undefined });
   await useConnection.getState().refreshPending();
-  if (isSalePost(row) || isPaymentPost(row) || isReturnPost(row) || isPedidoPost(row)) requestDrain();
+  if (isSalePost(row) || isPaymentPost(row) || isReturnPost(row) || isPedidoPost(row) || isRecepcionPost(row) || isCortePost(row)) requestDrain();
+}
+
+/** ¿Rechazada porque su documento ya no está en este equipo? Incluye filas de versiones anteriores («No se encontró el pago/la venta …»). */
+export function isMissingRejection(row: OutboxRow): boolean {
+  if (row.status !== 'rejected' || !row.rejection) return false;
+  return row.rejection.code === 'MISSING' || (row.rejection.code === 'INVALID' && /^No se encontró (el pago|la venta) /.test(row.rejection.message));
+}
+
+export type DiscardResult = { ok: true } | { ok: false; reason: 'authorization_required' | 'not_found' | 'invalid_state' };
+
+/**
+ * Resuelve una fila rechazada porque su documento ya no está en este equipo (`MISSING`): no hay nada que reenviar ni reintentar.
+ * Requiere autorización; la fila no se borra: pasa a `cancelled` y queda en auditoría (AGENTS.md §14.3: nunca se descarta en silencio).
+ */
+export async function discardRejected(id: string, authorizedBy: string, user = authorizedBy): Promise<DiscardResult> {
+  if (!authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
+  const row = await db.outbox.get(id);
+  if (!row) return { ok: false, reason: 'not_found' };
+  if (!isMissingRejection(row)) return { ok: false, reason: 'invalid_state' };
+  const at = new Date().toISOString();
+  const after: OutboxRow = { ...row, status: 'cancelled', serverRef: 'descartado' };
+  await db.transaction('rw', db.outbox, db.audit, async () => {
+    await db.outbox.put(after);
+    await db.audit.add({
+      id: ulid(), companyId: row.companyId, at, user, action: 'outbox.discard', entity: `outbox:${row.type}:${row.idempotencyKey}`,
+      before: { status: row.status, rejection: row.rejection, payload: row.payload }, after: { status: after.status },
+      reason: row.rejection?.message ?? '', authorizedBy
+    });
+  });
+  await useConnection.getState().refreshPending();
+  return { ok: true };
 }
 
 export const listOutbox = () => db.outbox.orderBy('id').toArray();

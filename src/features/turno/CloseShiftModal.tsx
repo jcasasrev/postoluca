@@ -23,10 +23,10 @@ export function CloseShiftModal({ open, onClose, onClosed }: { open: boolean; on
     if (!shift) return;
     const needsAuth = cashDifference(countTotal(shift.counts), expectedCash(shift)) !== 0;
     if (needsAuth && !authorize(pin)) { setError('PIN de gerente incorrecto.'); return; }
-    const r = await cutZ(ctx.companyId, ctx.branchKey, { authorizedBy: needsAuth ? 'Gerente' : undefined });
+    const r = await cutZ(ctx.companyId, ctx.branchKey, { authorizedBy: needsAuth ? 'Gerente' : undefined, cashier: ctx.user.name, cashierCode: ctx.user.username });
     if (!r.ok) { setError('No se pudo cerrar el turno.'); return; }
     const printed = await printer.print([`CORTE Z - Turno ${shift.number}`, `Contado: ${formatMoney(r.counted)}`, `Esperado: ${formatMoney(r.expected)}`, `Diferencia: ${formatMoney(r.difference)}`]);
-    show(printed.ok ? `Turno ${shift.number} cerrado. Corte Z emitido.` : `Turno ${shift.number} cerrado. El corte Z no se imprimió${printed.queued ? ' (en cola)' : ''}.`, printed.ok ? undefined : 'warn');
+    show(printed.ok ? `Turno ${shift.number} cerrado. Corte Z emitido (se enviará al servidor).` : `Turno ${shift.number} cerrado. El corte Z no se imprimió${printed.queued ? ' (en cola)' : ''}.`, printed.ok ? undefined : 'warn');
     onClosed();
     onClose();
   });

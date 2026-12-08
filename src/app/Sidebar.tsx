@@ -48,8 +48,8 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
   return (
     <aside className="sidebar">
       <div className="brand">
-        <Icon name="i-chainring" className="brand-mark" />
-        <div><span className="brand-word">rodada</span><span className="brand-sub">punto de venta</span></div>
+        <Icon name="i-nahel" className="brand-mark" />
+        <div><span className="brand-word">GRUPO NAHEL</span><span className="brand-sub">punto de venta</span></div>
       </div>
 
       <button className="company-switch" onClick={onCompany} aria-haspopup="dialog">
@@ -64,7 +64,7 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
 
       <div className="context-row">
         <Icon name="i-store" />
-        <div><span>{branch?.name}</span><span>{branch?.register}, turno {shift?.number ?? '—'}</span></div>
+        <div><span>{branch?.name}</span><span>{branch?.register}, {user.turno ? user.turno.name.toLowerCase() : `turno ${shift?.number ?? '—'}`}</span></div>
       </div>
 
       <nav className="nav" aria-label="Secciones del punto de venta">
@@ -98,7 +98,7 @@ export function Sidebar({ onCompany, onSession }: { onCompany(): void; onSession
           <button className="avatar" type="button" aria-label="Abrir opciones de sesión" onClick={onSession}>{user.initials}</button>
           <div className="user-card-text">
             <p className="user-name">{user.name}</p>
-            <p className="user-role">{user.roleLabel}, turno {shift?.number ?? '—'}</p>
+            <p className="user-role" id="sessionTurno">{user.roleLabel}, {user.turno ? user.turno.name.toLowerCase() : `turno ${shift?.number ?? '—'}`}</p>
           </div>
           <button className="icon-btn icon-btn-dark" aria-label="Opciones de usuario" onClick={onSession}><Icon name="i-more" /></button>
         </div>

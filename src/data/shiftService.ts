@@ -3,7 +3,7 @@ import { atomic } from './tx';
 import { enqueue } from './outbox';
 import { countTotal, expectedCash } from '../domain/cash';
 import { repos } from './repositories';
-import type { BranchKey, Shift } from './types';
+import type { BranchKey, CorteSnapshot, Shift } from './types';
 
 export interface ShiftReport {
   number: number;
@@ -48,8 +48,8 @@ export async function saveCounts(companyId: string, branch: BranchKey, counts: n
 
 /** Corte Z: cierra el turno. Una diferencia en el arqueo exige autorización; los borradores no bloquean el cierre. */
 async function cutZTx(
-  companyId: string, branch: BranchKey, opts: { authorizedBy?: string }
-): Promise<{ ok: true; counted: number; expected: number; difference: number } | { ok: false; reason: ShiftError }> {
+  companyId: string, branch: BranchKey, opts: { authorizedBy?: string; cashier?: string; cashierCode?: string }
+): Promise<{ ok: true; counted: number; expected: number; difference: number; snapshot: CorteSnapshot } | { ok: false; reason: ShiftError }> {
   const s = await repos.shift.get(companyId, branch);
   if (!s) return { ok: false, reason: 'missing' };
   if (!s.open) return { ok: false, reason: 'closed' };
@@ -57,11 +57,16 @@ async function cutZTx(
   const expected = expectedCash(s);
   const difference = counted - expected;
   if (difference !== 0 && !opts.authorizedBy) return { ok: false, reason: 'authorization_required' };
-  await repos.shift.save({
-    ...s, open: false, closedAt: new Date().toISOString(),
-    cut: { counted, expected, difference, authorizedBy: opts.authorizedBy }
-  });
-  return { ok: true, counted, expected, difference };
+  const closedAt = new Date().toISOString();
+  await repos.shift.save({ ...s, open: false, closedAt, cut: { counted, expected, difference, authorizedBy: opts.authorizedBy } });
+  const snapshot: CorteSnapshot = {
+    companyId, branch, number: s.number, openedAt: s.openedAt, closedAt, folio: await repos.folio.next(companyId, branch, 'cut'),
+    cajero: opts.cashier ?? '', kofu: opts.cashierCode ?? '',
+    opening: s.opening, tickets: s.tickets, salesTotal: s.salesTotal, cashSales: s.cashSales, cardSales: s.cardSales, transferSales: s.transferSales,
+    creditSales: s.creditSales, voucherSales: s.voucherSales ?? 0, cashRefunds: s.cashRefunds, withdrawals: s.withdrawals, deposits: s.deposits ?? 0,
+    counts: [...s.counts], movements: [...(s.movements ?? [])], counted, expected, difference, authorizedBy: opts.authorizedBy
+  };
+  return { ok: true, counted, expected, difference, snapshot };
 }
 
 async function openShiftTx(
@@ -104,8 +109,13 @@ async function recordMovementTx(
 
 export const cutZ = (...a: Parameters<typeof cutZTx>) => atomic(async () => {
   const r = await cutZTx(...a);
-  if (r.ok) await enqueue({ type: 'shift', companyId: a[0], payload: { action: 'cutZ', branch: a[1], counted: r.counted, expected: r.expected, difference: r.difference } });
-  return r;
+  if (!r.ok) return r;
+  const { snapshot, ...result } = r;
+  await enqueue({
+    type: 'shift', companyId: a[0], idempotencyKey: `corte:${a[0]}:${a[1]}:${snapshot.number}`,
+    payload: { action: 'cutZ', branch: a[1], counted: r.counted, expected: r.expected, difference: r.difference, snapshot }
+  });
+  return result;
 });
 export const openShift = (...a: Parameters<typeof openShiftTx>) => atomic(async () => {
   const r = await openShiftTx(...a);

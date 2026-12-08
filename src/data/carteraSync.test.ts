@@ -80,4 +80,15 @@ describe('purgeDemoAccounts', () => {
     expect((await db.payments.toArray()).some((p) => seedPays.has(p.id))).toBe(false);
     expect((await db.sales.toArray()).some((s) => s.method === 'credit')).toBe(false);
   });
+
+  it('no borra un pago real que reutilizó un folio de la semilla y adelanta el contador de pagos', async () => {
+    await seedIfEmpty();
+    const real = { ...SEEDS[0].payments[0], amount: 12345, customerName: 'Cliente real', uuid: undefined };
+    await db.payments.put(real);
+    await db.folios.put({ key: 'bdc:all:payment', next: 1 });
+    await purgeDemoAccounts();
+    expect(await db.payments.get(['bdc', real.id])).toMatchObject({ amount: 12345, customerName: 'Cliente real' });
+    expect((await db.folios.get('bdc:all:payment'))?.next).toBeGreaterThanOrEqual(3);
+    await db.payments.delete(['bdc', real.id]);
+  });
 });

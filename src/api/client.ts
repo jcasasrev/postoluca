@@ -11,7 +11,13 @@ export interface ApiClientOptions {
 }
 
 export function createApiClient(opts: ApiClientOptions): AxiosInstance {
-  const client = axios.create({ baseURL: opts.baseURL, timeout: opts.timeout ?? 15000, adapter: opts.adapter });
+  const client = axios.create({
+    baseURL: opts.baseURL,
+    timeout: opts.timeout ?? 15000,
+    adapter: opts.adapter,
+    // Evita la página intersticial de ngrok (devuelve HTML en lugar de JSON) al probar por túnel.
+    headers: { 'ngrok-skip-browser-warning': 'true' },
+  });
   client.interceptors.request.use((config) => {
     const token = opts.getToken?.();
     const company = opts.getCompanyId?.();

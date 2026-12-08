@@ -29,6 +29,10 @@ describe('shiftService', () => {
     const shift = (await repos.shift.get('bdc', 'principal'))!;
     expect(shift.open).toBe(false);
     expect(shift.cut?.difference).toBe(0);
+    const { db } = await import('./db');
+    const rows = (await db.outbox.toArray()).filter((o) => o.type === 'shift');
+    expect(rows).toMatchObject([{ idempotencyKey: `corte:bdc:principal:${shift.number}`, payload: { action: 'cutZ', snapshot: { number: shift.number, counted: 643000, difference: 0 } } }]);
+    expect((rows[0].payload as { snapshot: { folio: string } }).snapshot.folio).toMatch(/^\d{10}$/);
   });
 
   it('un turno cerrado no se vuelve a cerrar ni admite movimientos', async () => {

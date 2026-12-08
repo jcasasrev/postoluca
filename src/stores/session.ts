@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Role } from '../domain/types';
 import { clearModalityFolios, seedModalityFolios } from '../data/repositories/folio.repo';
-import type { BranchKey, Modality } from '../data/types';
+import type { BranchKey, Modality, Turno } from '../data/types';
 import { useCart } from './cart';
 import { PERMISOS_SESION } from '../domain/permissions';
 
@@ -20,6 +20,8 @@ export interface User {
   modality?: Modality;
   /** Permisos del backend por clave (api): consultados al iniciar sesión; lo no consultado o fallido cuenta como sin permiso. */
   permisos?: Record<string, boolean>;
+  /** Turno elegido al iniciar sesión (api): su id viaja como `turno` en ventas, pagos, devoluciones y corte. */
+  turno?: Turno;
 }
 
 /** ¿El usuario tiene el permiso de backend `clave`? Sin consulta = no (falla cerrado). */
@@ -43,7 +45,10 @@ function readStored(): User | null {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     const u = raw ? (JSON.parse(raw) as Partial<User>) : null;
-    return u && typeof u.username === 'string' && typeof u.role === 'string' && typeof u.name === 'string' ? (u as User) : null;
+    if (!u || typeof u.username !== 'string' || typeof u.role !== 'string' || typeof u.name !== 'string') return null;
+    // Sesión del backend guardada antes de elegir turno: se vuelve a iniciar sesión para elegirlo.
+    if (u.modality && !u.turno?.id) return null;
+    return u as User;
   } catch {
     return null;
   }
@@ -84,10 +89,18 @@ function loginError(e: unknown): string {
 
 interface SessionState {
   user: User | null;
-  /** Usuario autenticado con varias modalidades, a la espera de elegir una. */
+  /** Credenciales ya validadas (api) con sus modalidades, a la espera de elegir modalidad y turno en el formulario. */
   pending: { user: User; modalities: Modality[] } | null;
+  /** Turnos del backend (`GET /turnos/`) para el formulario de inicio de sesión; no dependen del usuario. */
+  turnos: Turno[];
+  /** Mensaje si no se pudieron cargar los turnos. */
+  turnosError: string | null;
+  loadTurnos(): Promise<void>;
+  /** Valida credenciales. En api no entra: deja `pending` con las modalidades del usuario (luego `enterWith`). */
   login(username: string, password: string): Promise<LoginOutcome>;
-  selectModality(code: string): Promise<void>;
+  /** Entra con la modalidad y el turno elegidos; false si alguno no está en las listas. */
+  enterWith(modalityCode: string, turnoId: string): Promise<boolean>;
+  /** Olvida las credenciales validadas (al editar usuario o contraseña). */
   cancelPending(): void;
   logout(): void;
   authorize(pin: string): boolean;
@@ -106,10 +119,10 @@ export const useSession = create<SessionState>((set, get) => {
     return out;
   }
 
-  async function enter(user: User, modality: Modality): Promise<void> {
+  async function enter(user: User, modality: Modality, turno: Turno): Promise<void> {
     const { useCompany } = await import('./company'); // import diferido: company depende de la sesión
     await seedModalityFolios(useCompany.getState().companyId, API_BRANCH, { sale: modality.saleFolio, return: modality.returnFolio, pending: modality.pendingFolio });
-    const full = { ...user, modality, permisos: await loadPermisos(user.username) };
+    const full = { ...user, modality, turno, permisos: await loadPermisos(user.username) };
     writeStored(full);
     set({ user: full, pending: null });
   }
@@ -117,6 +130,17 @@ export const useSession = create<SessionState>((set, get) => {
   return {
     user: readStored(),
     pending: null,
+    turnos: [],
+    turnosError: null,
+    async loadTurnos() {
+      const { posnbr } = await import('../api');
+      try {
+        const turnos = await posnbr.turnos();
+        set({ turnos, turnosError: turnos.length ? null : 'No hay turnos configurados en el servidor. Pide a la administración que los dé de alta.' });
+      } catch (e) {
+        set({ turnosError: `No se pudieron cargar los turnos. ${loginError(e)}` });
+      }
+    },
     async login(username, password) {
       const { API_MODE, posnbr } = await import('../api'); // import diferido: api depende de la sesión
       if (API_MODE !== 'api') {
@@ -132,18 +156,19 @@ export const useSession = create<SessionState>((set, get) => {
         if (!res) return { ok: false, error: BAD_CREDENTIALS };
         if (!res.modalities.length) return { ok: false, error: 'Tu usuario no tiene una modalidad asignada. Pide a la administración que la configure.' };
         const modalities = await Promise.all(res.modalities.map((c) => posnbr.modalidad(c)));
-        const user = apiUser(res.code, res.name);
-        if (modalities.length === 1) { await enter(user, modalities[0]!); return { ok: true }; }
-        set({ pending: { user, modalities } });
+        set({ pending: { user: apiUser(res.code, res.name), modalities } });
         return { ok: true, needsChoice: true };
       } catch (e) {
         return { ok: false, error: loginError(e) };
       }
     },
-    async selectModality(code) {
+    async enterWith(modalityCode, turnoId) {
       const p = get().pending;
-      const m = p?.modalities.find((x) => x.code === code);
-      if (p && m) await enter(p.user, m);
+      const m = p?.modalities.find((x) => x.code === modalityCode);
+      const t = get().turnos.find((x) => x.id === turnoId);
+      if (!p || !m || !t) return false;
+      await enter(p.user, m, t);
+      return true;
     },
     cancelPending: () => set({ pending: null }),
     logout() {

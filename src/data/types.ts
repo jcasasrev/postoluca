@@ -6,12 +6,16 @@ import type { Promotion } from '../domain/types';
 
 export type BranchKey = 'principal' | 'alterno';
 export type Warehouse = BranchKey | 'transit';
-export type PayMethod = 'cash' | 'card' | 'transfer' | 'mixed' | 'credit' | 'voucher';
+/** `caja`: venta enviada a caja sin pago (Enviar a caja); se cobra después. */
+export type PayMethod = 'cash' | 'card' | 'transfer' | 'mixed' | 'credit' | 'voucher' | 'caja';
 
 /** Modalidad del usuario (backend): define sucursal, bodega, caja y los siguientes folios de venta y devolución. */
 export interface Modality { code: string; kosu: string; kobo: string; register: string; saleFolio: string; returnFolio: string;
   /** Siguiente folio numérico de ventas pendientes, si el backend lo manda (`FolioPendiente`). */
   pendingFolio?: string }
+
+/** Turno de trabajo del backend (`GET /turnos/`): el cajero elige uno al iniciar sesión y su `id` viaja como `turno` en los documentos. */
+export interface Turno { id: string; name: string }
 
 export interface Branch { key: BranchKey; companyId: string; name: string; register: string; cashier: string }
 
@@ -47,7 +51,7 @@ export interface Customer {
   id: string; companyId: string; name: string; rfc: string; phone?: string;
   creditLimit: number | null; terms: string; balance: number; blocked?: boolean; overdue?: boolean;
   /** Datos del backend (opcionales): código en `id`, contacto y datos de facturación. */
-  email?: string; address?: string; zip?: string;
+  email?: string; address?: string; zip?: string; municipality?: string; state?: string; /** Códigos del backend (KOCM / KOCI) de municipio y estado. */ municipalityCode?: string; stateCode?: string;
   /** Lista de precios de venta del cliente (LVEN, p. ej. 'TABPPP1P'). */
   priceList?: string;
   cfdi?: { use: string; regime: string; payMethod: string; payForm: string };
@@ -75,6 +79,10 @@ export interface Sale {
   payments?: Tender[]; change?: number; discount?: number; promotions?: string[];
   /** Venta espejo de un apartado: mismo folio que el `Layaway`; la cuenta por cobrar vive en el apartado. */
   origin?: 'layaway';
+  /** Venta enviada a caja sin pago: nombre de quien compra, capturado en «Enviar a caja» (viaja como `observacion`). */
+  observation?: string;
+  /** `IDMAEEDO` del documento en el servidor, si la respuesta de `POST /ventas/` lo devolvió (se usa al abonar). */
+  idmaeedo?: number | string;
 }
 
 export interface Shift {
@@ -85,6 +93,19 @@ export interface Shift {
   creditSales: number; cashRefunds: number; opening: number; withdrawals: number; deposits?: number; counts: number[];
   movements?: ShiftMovement[]; closedAt?: string;
   cut?: { counted: number; expected: number; difference: number; authorizedBy?: string };
+}
+
+/**
+ * Foto inmutable del corte Z al cerrar el turno (el registro del turno se sobrescribe al abrir el siguiente).
+ * Viaja en el `payload` de la outbox y de ella se arma el cuerpo de `POST /corte-caja/`. Importes en centavos.
+ */
+export interface CorteSnapshot {
+  companyId: string; branch: BranchKey; number: number; openedAt: string; closedAt: string; folio: string;
+  cajero: string; kofu: string;
+  opening: number; tickets: number; salesTotal: number; cashSales: number; cardSales: number; transferSales: number; creditSales: number; voucherSales: number;
+  cashRefunds: number; withdrawals: number; deposits: number;
+  counts: number[]; movements: ShiftMovement[];
+  counted: number; expected: number; difference: number; authorizedBy?: string;
 }
 
 export interface TransferDoc extends Transfer { companyId: string }
@@ -166,7 +187,7 @@ export interface ShiftMovement {
 
 export interface PromotionRecord extends Promotion { companyId: string }
 
-/** Recepción (local) de una guía de traslado: lo que el cajero recibió por partida. Pendiente de endpoint para enviarse al servidor. */
+/** Recepción (local) de una guía de traslado: lo que el cajero recibió por partida. Se envía a POST /recepciones/ por la outbox. */
 export interface GuiaRecepcion {
   companyId: string;
   idmaeedo: number;
@@ -179,4 +200,9 @@ export interface GuiaRecepcion {
   receivedBy: string;
   receivedByCode?: string;
   receivedAt: string;
+  /** Folio de 10 dígitos que se envía a /recepciones/ (estable entre reintentos). */
+  folioRecepcion?: string;
+  /** Se grabó en el servidor: fecha y folio devuelto. */
+  sentAt?: string;
+  serverFolio?: string;
 }

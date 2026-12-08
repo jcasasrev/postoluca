@@ -1,10 +1,13 @@
 import type { AxiosInstance } from 'axios';
 import { norm } from '../data/seed/helpers';
 import type { PedidoBody } from './pedidoBody';
+import type { RecepcionBody } from './recepcionBody';
+import type { CorteBody } from './corteBody';
+import type { ClienteBody } from './clienteBody';
 import { mapBodegas, type Bodega } from './bodegas';
 import { mapPermiso } from './permisos';
 import { mapGuiaLineas, mapGuias, type GuiaLinea, type GuiaTraslado } from './guias';
-import type { BranchKey, Company, Customer, Modality, ProductRecord, Receivable } from '../data/types';
+import type { BranchKey, Company, Customer, Modality, ProductRecord, Receivable, Turno } from '../data/types';
 import { parseEquation } from '../domain/customerPricing';
 import { toCents } from '../domain/money';
 import { ApiError } from './errors';
@@ -47,6 +50,15 @@ function especialCents<T extends { ELEMENTO?: string }>(rows: T[], code: string,
   return Number.isFinite(pesos) && pesos > 0 ? pesosToCents(pesos) : null;
 }
 export interface RawEspecialMayoreo { ELEMENTO?: string; DM_MAY?: number | string; CODIGO?: string }
+
+/** Estado (`KOCI`) y municipio (`KOCM`, dentro de su estado) del backend; los nombres vienen rellenos con espacios. */
+export interface RawEstado { KOCI: string; NOKOCI: string }
+export interface RawMunicipio { KOCI: string; KOCM: string; NOKOCM: string }
+/** Opción de lista desplegable: código del backend y nombre limpio. */
+export interface GeoOption { code: string; name: string }
+export const mapEstado = (r: RawEstado): GeoOption => ({ code: String(r.KOCI ?? '').trim(), name: String(r.NOKOCI ?? '').trim() });
+export const mapMunicipio = (r: RawMunicipio): GeoOption => ({ code: String(r.KOCM ?? '').trim(), name: String(r.NOKOCM ?? '').trim() });
+const sortGeo = (l: GeoOption[]) => l.filter((o) => o.code && o.name).sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
 const SERVICE_FAMILY = 'SER';
 
@@ -164,6 +176,19 @@ export function mapModalidad(code: string, raw: RawModalidad): Modality {
   return m;
 }
 
+/** Respuesta de `GET /turnos/`: `{ success, turnos: [{ idTurno: "1", Turno: "TURNO 1   " }] }` (nombre CHAR con relleno). */
+export interface RawTurno { idTurno?: string | number | null; Turno?: string | null }
+
+/** Lista de turnos limpia; descarta filas sin id. Lanza si el servidor responde `success:false` o sin arreglo. */
+export function mapTurnos(data: unknown): Turno[] {
+  const d = data as { success?: boolean; turnos?: unknown; message?: string } | null;
+  if (d?.success === false || !Array.isArray(d?.turnos)) throw new ApiError('client', 'No se pudo obtener la lista de turnos.', undefined, undefined, d?.message);
+  return (d.turnos as RawTurno[])
+    .map((r) => ({ id: clean(r?.idTurno == null ? '' : String(r.idTurno)), name: clean(r?.Turno) }))
+    .filter((t) => t.id)
+    .map((t) => ({ id: t.id, name: t.name || `Turno ${t.id}` }));
+}
+
 /** Fila de `GET /empresa` (CHAR con relleno). `APODO` = nombre comercial que se muestra en pantalla. */
 export interface RawEmpresa {
   EMPRESA?: string; CALLE?: string; NUM_EXT?: string; NUM_INT?: string; COLONIA?: string; LOCALIDAD?: string; MUNICIPIO?: string; ESTADO?: string;
@@ -248,8 +273,8 @@ export function createPosnbr(http: AxiosInstance) {
    * POST idempotente de un documento (venta, pago). El folio lo envía el POS y la `Idempotency-Key` es estable entre reintentos.
    * Éxito: `{ duplicate:false }`; si el servidor ya tenía ese folio: `{ duplicate:true }` (reenvío seguro). Cualquier otro caso lanza ApiError.
    */
-  async function postDocument(path: string, what: string, body: unknown, idempotencyKey: string): Promise<{ duplicate: boolean; serverFolio?: string }> {
-    let data: { success?: boolean; folio?: unknown; NumDocumento?: unknown; nudo?: unknown; message?: string; error?: string } | undefined;
+  async function postDocument(path: string, what: string, body: unknown, idempotencyKey: string): Promise<{ duplicate: boolean; serverFolio?: string; serverId?: number | string }> {
+    let data: { success?: boolean; folio?: unknown; NumDocumento?: unknown; nudo?: unknown; IDMAEEDO?: unknown; idmaeedo?: unknown; message?: string; error?: string } | undefined;
     try {
       data = (await http.post(path, body, { headers: { 'Idempotency-Key': idempotencyKey } })).data;
     } catch (e) {
@@ -262,7 +287,9 @@ export function createPosnbr(http: AxiosInstance) {
       throw new ApiError('client', `El servidor no aceptó ${what}.`, 200, undefined, text.slice(0, 300) || undefined);
     }
     const f = data?.folio ?? data?.NumDocumento ?? data?.nudo; // el folio asignado por el servidor (ventas: folio; pendientes: NumDocumento)
-    return { duplicate: false, serverFolio: typeof f === 'string' || typeof f === 'number' ? clean(String(f)) : undefined };
+    // Id del documento en el servidor, si la respuesta lo trae (lo necesitan los abonos de `POST /pagos/`).
+    const serverId = idmaeedo(data?.IDMAEEDO ?? data?.idmaeedo);
+    return { duplicate: false, serverFolio: typeof f === 'string' || typeof f === 'number' ? clean(String(f)) : undefined, ...(serverId !== undefined ? { serverId } : {}) };
   }
   return {
     async health(): Promise<boolean> {
@@ -276,6 +303,8 @@ export function createPosnbr(http: AxiosInstance) {
       if (!Array.isArray(rows) || !rows.length) throw new ApiError('client', `La modalidad ${code} no existe.`);
       return mapModalidad(code, rows[0] as RawModalidad);
     },
+    /** Turnos de trabajo para elegir al iniciar sesión (`GET /turnos/`). */
+    turnos: async (): Promise<Turno[]> => mapTurnos((await http.get('/turnos/')).data),
     /** ¿El funcionario `kous` tiene el permiso `koop` (p. ej. ST000001)? 404 = sin permiso; red o 5xx lanzan para que quien llama decida. */
     async permiso(kous: string, koop: string): Promise<boolean> {
       try {
@@ -348,6 +377,12 @@ export function createPosnbr(http: AxiosInstance) {
     crearDevolucion: (body: DevolucionBody, idempotencyKey: string) => postDocument('/devoluciones/', 'la devolución', body, idempotencyKey),
     /** Graba un pedido a otra bodega en `POST /pedidos/`; mismo manejo de duplicados y errores que `crearVenta`. */
     crearPedido: (body: PedidoBody, idempotencyKey: string) => postDocument('/pedidos/', 'el pedido', body, idempotencyKey),
+    /** Graba la recepción de una guía de traslado en `POST /recepciones/`; mismo manejo de duplicados y errores que `crearVenta`. */
+    crearRecepcion: (body: RecepcionBody, idempotencyKey: string) => postDocument('/recepciones/', 'la recepción', body, idempotencyKey),
+    /** Graba el corte Z de un turno en `POST /corte-caja/`; mismo manejo de duplicados y errores que `crearVenta`. */
+    /** Alta de cliente (en línea). Un duplicado NO es éxito: lo decide quien llama. */
+    crearCliente: (body: ClienteBody, idempotencyKey: string) => postDocument('/clientes/', 'el cliente', body, idempotencyKey),
+    crearCorte: (body: CorteBody, idempotencyKey: string) => postDocument('/corte-caja/', 'el corte de caja', body, idempotencyKey),
     /** Ventas pendientes de la sucursal guardadas en la base de datos (`GET /ventas-pendientes/:sucursal`). */
     ventasPendientes: async (kosu: string): Promise<PendienteResumen[]> =>
       pendienteRows((await http.get(`/ventas-pendientes/${seg(kosu)}`)).data, 'kasiedo', 'ventasPendientes', 'pendientes')
@@ -363,6 +398,14 @@ export function createPosnbr(http: AxiosInstance) {
     async articuloTaller(code: string): Promise<boolean> {
       const rows = list<RawArticuloTaller>((await http.get(`/articulos-taller/${seg(code)}`)).data?.articulosTaller);
       return rows.some((r) => !r.ELEMENTO || clean(r.ELEMENTO) === code);
+    },
+    /** Estados (KOCI, 3 dígitos) ordenados por nombre. */
+    async estados(): Promise<GeoOption[]> {
+      return sortGeo(list<RawEstado>((await http.get('/estados/')).data?.estados).map(mapEstado));
+    },
+    /** Municipios de un estado; el backend exige el KOCI con 3 dígitos ('010'), con '10' devuelve vacío. */
+    async municipios(koci: string): Promise<GeoOption[]> {
+      return sortGeo(list<RawMunicipio>((await http.get(`/municipios/${seg(clean(koci).padStart(3, '0'))}`)).data?.municipio).map(mapMunicipio));
     },
     sucursales: async () => list<RawSucursal>((await http.get('/sucursales/')).data),
     categorias: async () => list<RawCategoria>((await http.get('/categorias/')).data),

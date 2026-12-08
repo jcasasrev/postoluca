@@ -2,7 +2,7 @@ import type { DevolucionBody } from '../api/devolucionBody';
 import { devolucionBody } from '../api/devolucionBody';
 import type { VentaContext } from '../api/ventaBody';
 import { REJECTIONS } from './legacySim';
-import type { RowSender } from './outbox';
+import { turnoOf, type RowSender } from './outbox';
 import { repos } from './repositories';
 import { classifySendError } from './saleSender';
 
@@ -21,7 +21,7 @@ export function createReturnSender(deps: ReturnSenderDeps): RowSender {
     const doc = await repos.return.byId(row.companyId, p.returnId);
     if (!doc) return { kind: 'rejected', rejection: { ...REJECTIONS.INVALID, message: `No se encontró la devolución ${p.returnId} en este equipo.` } };
     try {
-      const r = await deps.crearDevolucion(devolucionBody(doc, { ...deps.context(), cajero: p.cashier ?? '', kofu: p.cashierCode ?? '' }), row.idempotencyKey);
+      const r = await deps.crearDevolucion(devolucionBody(doc, { ...deps.context(), cajero: p.cashier ?? '', kofu: p.cashierCode ?? '', turno: turnoOf(row.payload) }), row.idempotencyKey);
       return { kind: 'ok', serverRef: r.serverFolio ?? (r.duplicate ? 'duplicado' : undefined) };
     } catch (e) {
       return classifySendError(e);

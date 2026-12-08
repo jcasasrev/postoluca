@@ -12,7 +12,7 @@ import { repos } from './repositories';
 import type { BranchKey, Customer, Layaway, PayMethod, Payment, Sale, Shift } from './types';
 
 const METHOD_LABEL: Record<PayMethod, string> = {
-  cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia', mixed: 'Pago mixto', credit: 'Crédito', voucher: 'Saldo a favor'
+  cash: 'Efectivo', card: 'Tarjeta', transfer: 'Transferencia', mixed: 'Pago mixto', credit: 'Crédito', voucher: 'Saldo a favor', caja: 'Por cobrar en caja'
 };
 
 const addDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -42,17 +42,26 @@ export async function openAccounts(companyId: string, branch?: BranchKey): Promi
     repos.layaway.list(companyId), repos.sale.list(companyId), db.receivables.where('companyId').equals(companyId).toArray()
   ]);
   const out: Account[] = [];
+  const saleById = new Map(sales.map((s) => [s.id, s]));
+  // Un folio = una cuenta. La cartera del servidor manda; lo local con el mismo folio ya viene en ella.
+  const seen = new Set<string>();
   for (const r of receivables) {
+    seen.add(r.id);
     if (r.balance > 0) out.push({ kind: r.kind, source: 'receivable', id: r.id, customerId: r.customerId, customerName: r.customerName, total: r.total, paid: r.paid, balance: r.balance, dueDate: r.dueDate, createdAt: r.createdAt, idmaeedo: r.idmaeedo });
   }
+  // Los folios de apartado (activos o no) nunca se repiten como crédito (su venta espejo comparte folio).
+  const layawayIds = new Set(layaways.map((l) => l.id));
   for (const l of layaways) {
+    if (seen.has(l.id)) continue;
     if (l.status === 'Activo' && l.balance > 0 && (!branch || l.branch === branch)) {
-      out.push({ kind: 'layaway', id: l.id, branch: l.branch, customerId: l.customerId, customerName: l.customerName, total: l.total, paid: l.total - l.balance, balance: l.balance, dueDate: l.dueDate, createdAt: l.createdAt });
+      // El apartado comparte folio con su venta espejo, que es la que guarda el IDMAEEDO del servidor.
+      out.push({ kind: 'layaway', id: l.id, branch: l.branch, ...(saleById.get(l.id)?.idmaeedo !== undefined ? { idmaeedo: saleById.get(l.id)!.idmaeedo } : {}), customerId: l.customerId, customerName: l.customerName, total: l.total, paid: l.total - l.balance, balance: l.balance, dueDate: l.dueDate, createdAt: l.createdAt });
     }
   }
   for (const s of sales) {
+    if (seen.has(s.id) || layawayIds.has(s.id)) continue;
     if (s.method === 'credit' && s.origin !== 'layaway' && (s.creditBalance ?? 0) > 0 && s.status !== 'Cancelado' && (!branch || s.branch === branch)) {
-      out.push({ kind: 'credit', id: s.id, branch: s.branch, customerId: s.customerId, customerName: s.customerName, total: s.total, paid: s.creditPaid ?? 0, balance: s.creditBalance ?? 0, dueDate: s.creditDue, createdAt: s.createdAt });
+      out.push({ kind: 'credit', id: s.id, branch: s.branch, ...(s.idmaeedo !== undefined ? { idmaeedo: s.idmaeedo } : {}), customerId: s.customerId, customerName: s.customerName, total: s.total, paid: s.creditPaid ?? 0, balance: s.creditBalance ?? 0, dueDate: s.creditDue, createdAt: s.createdAt });
     }
   }
   return out;

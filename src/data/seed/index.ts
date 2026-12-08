@@ -46,15 +46,34 @@ export async function seedIfEmpty(opts: { products?: boolean; customers?: boolea
   );
 }
 
-/** Retira de un dispositivo ya sembrado las cuentas, apartados y pagos de prueba (solo los ids de la semilla). */
+/**
+ * Retira de un dispositivo ya sembrado las cuentas, apartados y pagos de prueba. Solo borra el registro si sigue siendo el de la
+ * semilla (mismo cliente e importes): un documento real que reutilizó un folio de prueba (p. ej. «PG-0001») no se toca, porque su
+ * fila de sincronización quedaría sin pago que enviar. También adelanta los contadores de apartados y pagos para no volver a
+ * asignar folios de la semilla.
+ */
 export async function purgeDemoAccounts(): Promise<void> {
-  const sales = SEEDS.flatMap((s) => s.sales.filter((x) => x.method === 'credit').map((x) => [s.company.id, x.id] as [string, string]));
-  const layaways = SEEDS.flatMap((s) => s.layaways.map((x) => [s.company.id, x.id] as [string, string]));
-  const payments = SEEDS.flatMap((s) => s.payments.map((x) => [s.company.id, x.id] as [string, string]));
-  await db.transaction('rw', db.sales, db.layaways, db.payments, async () => {
-    await db.sales.bulkDelete(sales);
-    await db.layaways.bulkDelete(layaways);
-    await db.payments.bulkDelete(payments);
+  await db.transaction('rw', [db.sales, db.layaways, db.payments, db.folios, db.companies], async () => {
+    for (const s of SEEDS) {
+      const c = s.company.id;
+      for (const x of s.sales.filter((y) => y.method === 'credit')) {
+        const cur = await db.sales.get([c, x.id]);
+        if (cur && cur.customerName === x.customerName && cur.total === x.total) await db.sales.delete([c, x.id]);
+      }
+      for (const x of s.layaways) {
+        const cur = await db.layaways.get([c, x.id]);
+        if (cur && cur.customerName === x.customerName && cur.total === x.total && cur.deposit === x.deposit) await db.layaways.delete([c, x.id]);
+      }
+      for (const x of s.payments) {
+        const cur = await db.payments.get([c, x.id]);
+        if (cur && cur.customerName === x.customerName && cur.amount === x.amount && cur.uuid === x.uuid) await db.payments.delete([c, x.id]);
+      }
+      if (!(await db.companies.get(c))) continue;
+      for (const f of s.folios.filter((y) => /:all:(payment|layaway)$/.test(y.key))) {
+        const cur = await db.folios.get(f.key);
+        if (!cur || cur.next < f.next) await db.folios.put({ key: f.key, next: f.next });
+      }
+    }
   });
 }
 

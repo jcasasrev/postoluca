@@ -41,7 +41,7 @@ export function devolucionBody(doc: ReturnDoc, ctx: VentaContext): DevolucionBod
   const settlement = doc.settlement ?? { kind: 'refund' as const, amount: doc.total };
   return {
     folio: doc.id, fecha: doc.createdAt, sucursal: ctx.kosu, bodega: ctx.kobo, caja: ctx.caja, modalidad: ctx.modalidad, cajero: ctx.cajero, kofu: ctx.kofu,
-    turno: doc.shiftNumber ?? 0, tipo: 'DEVOLUCION', tipodoc: 'DEVOLUCION',
+    turno: ctx.turno ?? doc.shiftNumber ?? 0, tipo: 'DEVOLUCION', tipodoc: 'DEVOLUCION',
     documentoorigen: doc.saleId, motivo: doc.reason, autorizo: doc.authorizedBy, resolucion: doc.resolution === 'exchange' ? 'CAMBIO' : doc.resolution === 'credit' ? 'SALDO_A_FAVOR' : 'REEMBOLSO',
     reingreso: !!doc.restock, notacredito: doc.creditNoteRequired,
     cliente: {

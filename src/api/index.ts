@@ -13,8 +13,8 @@ export const API_MODE: 'mock' | 'api' = import.meta.env.VITE_API_MODE === 'api' 
 let token: string | null = null;
 export const setToken = (t: string | null) => { token = t; };
 
-export const api = createApiClient({
-  baseURL: `${import.meta.env.VITE_API_URL ?? ''}/api/posnbr`,
+export const api = createApiClient({ //posnbr
+  baseURL: `${import.meta.env.VITE_API_URL ?? ''}/api/postol`,
   getToken: () => token,
   onUnauthorized: () => { token = null; useSession.getState().logout(); }
 });

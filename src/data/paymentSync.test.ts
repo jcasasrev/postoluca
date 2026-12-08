@@ -6,8 +6,8 @@ import { createPosnbr } from '../api/posnbr';
 import { pagoBody } from '../api/pagoBody';
 import { ventaBody } from '../api/ventaBody';
 import { db } from './db';
-import { drain, setPaymentSender, setSaleSender } from './outbox';
-import { createLayaway, registerPayment, sellOnCredit } from './creditService';
+import { discardRejected, drain, isMissingRejection, setPaymentSender, setSaleSender, setTurnoProvider } from './outbox';
+import { createLayaway, openAccounts, registerPayment, sellOnCredit } from './creditService';
 import { createPaymentSender } from './paymentSender';
 import { repos } from './repositories';
 import { seedIfEmpty } from './seed';
@@ -29,12 +29,13 @@ beforeEach(async () => {
 afterEach(() => { setPaymentSender(null); setSaleSender(null); });
 
 /** Registra un abono sin que el envío automático de fondo se adelante a la prueba. */
-async function abono(input: Partial<Parameters<typeof registerPayment>[0]> & { id: string; kind: 'layaway' | 'credit' }) {
+async function abono(input: Partial<Parameters<typeof registerPayment>[0]> & { id: string; kind: 'layaway' | 'credit'; /** Simula que el documento ya tiene IDMAEEDO conocido. */ idmaeedo?: number }) {
   setPaymentSender(null);
-  const { id, kind, ...rest } = input;
+  const { id, kind, idmaeedo, ...rest } = input;
   const r = await registerPayment({ ...base, targets: [{ kind, id }], amount: 10000, method: 'cash', note: '', ...rest });
   setPaymentSender(sender());
   if (!r.ok) throw new Error(r.reason);
+  if (idmaeedo !== undefined) for (const p of r.payments) await repos.payment.save({ ...p, idmaeedo });
   return r.payments;
 }
 
@@ -88,6 +89,18 @@ describe('cuerpo de POST /pagos/', () => {
     await db.receivables.bulkDelete([['bdc', 'AP-RC1'], ['bdc', 'CR-RC2']]);
   });
 
+  it('espgdo por documento: C si el saldo queda en 0, P si sigue con saldo', async () => {
+    await db.receivables.bulkPut([
+      { companyId: 'bdc', id: 'AP-ES1', kind: 'layaway', customerId: 'c3', customerName: 'Cliente', rfc: '', total: 20000, paid: 0, balance: 20000, createdAt: '2026-11-01', idmaeedo: 1 },
+      { companyId: 'bdc', id: 'CR-ES2', kind: 'credit', customerId: 'c3', customerName: 'Cliente', rfc: '', total: 10000, paid: 0, balance: 10000, createdAt: '2026-11-02', dueDate: '2099-01-01', idmaeedo: 2 }
+    ]);
+    const [parcial] = await abono({ id: 'AP-ES1', kind: 'layaway', amount: 5000 });
+    const [liquida] = await abono({ id: 'CR-ES2', kind: 'credit', amount: 10000 });
+    expect((await bodyOf([parcial])).pagos[0]).toMatchObject({ saldo: 150, espgdo: 'P' });
+    expect((await bodyOf([liquida])).pagos[0]).toMatchObject({ saldo: 0, espgdo: 'C' });
+    await db.receivables.bulkDelete([['bdc', 'AP-ES1'], ['bdc', 'CR-ES2']]);
+  });
+
   it('el anticipo del apartado viaja en la venta (con su banco), no en /pagos/', async () => {
     setPaymentSender(null);
     const r = await createLayaway({ ...base, customerId: 'c3', lines: [{ productId: 'b1', qty: 1, unitPrice: 14900 }], deposit: 3000, method: 'card', bank: 'HSBC' });
@@ -106,7 +119,7 @@ describe('cuerpo de POST /pagos/', () => {
 
 describe('envío de pagos desde la outbox', () => {
   it('éxito: una fila por cobranza, Idempotency-Key estable y cajero', async () => {
-    const [p] = await abono({ id: 'AP-0001', kind: 'layaway' });
+    const [p] = await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
     crearPago.mockResolvedValue({ duplicate: false, serverFolio: 'PG-S1' });
     const r = await drain();
     expect(r.ok).toHaveLength(1);
@@ -115,8 +128,8 @@ describe('envío de pagos desde la outbox', () => {
   });
 
   it('sin conexión con el servidor sigue pendiente y corta la corrida', async () => {
-    await abono({ id: 'AP-0001', kind: 'layaway' });
-    await abono({ id: 'AP-0001', kind: 'layaway' });
+    await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
+    await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
     crearPago.mockRejectedValue(new ApiError('network', 'Sin conexión con el servidor.'));
     const r = await drain();
     expect(r.stalled).toBe('network');
@@ -125,14 +138,143 @@ describe('envío de pagos desde la outbox', () => {
   });
 
   it('un duplicado cuenta como enviado y un rechazo queda visible', async () => {
-    await abono({ id: 'AP-0001', kind: 'layaway' });
+    await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
     crearPago.mockResolvedValue({ duplicate: true });
     expect((await drain()).ok).toHaveLength(1);
-    await abono({ id: 'AP-0001', kind: 'layaway' });
+    await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
     crearPago.mockRejectedValue(new ApiError('client', 'x', 400, undefined, 'Documento no existe'));
     const r = await drain();
     expect(r.rejected[0].rejection.code).toBe('INVALID');
     expect(r.rejected[0].rejection.message).toContain('Documento no existe');
+  });
+
+  describe('IDMAEEDO de un documento creado en este POS', () => {
+    const rec = (idmaeedo: number) => ({ companyId: 'bdc', id: 'AP-0001', kind: 'layaway' as const, customerId: 'c3', customerName: 'C', rfc: '', total: 1, paid: 0, balance: 1, createdAt: '2026-11-01', idmaeedo });
+    afterEach(async () => { await db.receivables.delete(['bdc', 'AP-0001']); });
+
+    it('sin IDMAEEDO local lo resuelve refrescando la cartera, lo manda y lo guarda en el pago', async () => {
+      const [p] = await abono({ id: 'AP-0001', kind: 'layaway' });
+      const refreshCartera = vi.fn(async () => { await db.receivables.put(rec(7777)); return true; });
+      setPaymentSender(createPaymentSender({ crearPago, context: () => ctx, refreshCartera }));
+      crearPago.mockResolvedValue({ duplicate: false });
+      expect((await drain()).ok).toHaveLength(1);
+      expect(refreshCartera).toHaveBeenCalledTimes(1);
+      expect(crearPago.mock.calls[0][0].pagos[0]).toMatchObject({ IDMAEEDO: 7777, documento: 'AP-0001' });
+      expect((await repos.payment.byId('bdc', p.id))?.idmaeedo).toBe(7777);
+    });
+
+    it('si el servidor aún no lo muestra no manda null: queda pendiente para reintentar', async () => {
+      await abono({ id: 'AP-0001', kind: 'layaway' });
+      setPaymentSender(createPaymentSender({ crearPago, context: () => ctx, refreshCartera: async () => true }));
+      const r = await drain();
+      expect(crearPago).not.toHaveBeenCalled();
+      expect(r.ok).toHaveLength(0);
+      expect(await db.outbox.toArray()).toMatchObject([{ status: 'pending' }]);
+    });
+
+    it('con IDMAEEDO ya conocido no consulta la cartera', async () => {
+      await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 5 });
+      const refreshCartera = vi.fn(async () => true);
+      setPaymentSender(createPaymentSender({ crearPago, context: () => ctx, refreshCartera }));
+      crearPago.mockResolvedValue({ duplicate: false });
+      await drain();
+      expect(refreshCartera).not.toHaveBeenCalled();
+      expect(crearPago.mock.calls[0][0].pagos[0].IDMAEEDO).toBe(5);
+    });
+
+    it('el IDMAEEDO que devuelve /ventas/ se guarda en la venta y se usa al abonar', async () => {
+      setSaleSender(null); setPaymentSender(null);
+      const r = await sellOnCredit({ ...base, customerId: 'c2', lines: cam });
+      if (!r.ok) throw new Error(r.reason);
+      const { createSaleSender } = await import('./saleSender');
+      setSaleSender(createSaleSender({ crearVenta: async () => ({ duplicate: false, serverFolio: 'V1', serverId: 4242 }), context: () => ctx }));
+      await drain();
+      expect((await repos.sale.byId('bdc', r.sale.id))?.idmaeedo).toBe(4242);
+      const ab = await registerPayment({ ...base, targets: [{ kind: 'credit', id: r.sale.id }], amount: 5000, method: 'cash', note: '' });
+      if (!ab.ok) throw new Error(ab.reason);
+      expect(ab.payments[0].idmaeedo).toBe(4242);
+    });
+  });
+
+  describe('un folio, una cuenta por cobrar', () => {
+    const rec = (id: string, kind: 'layaway' | 'credit') => ({ companyId: 'bdc', id, kind, customerId: 'c3', customerName: 'C', rfc: '', total: 100000, paid: 0, balance: 100000, createdAt: '2026-11-01', idmaeedo: 9 });
+    afterEach(async () => { await db.receivables.where('companyId').equals('bdc').delete(); });
+
+    it('apartado local + cartera con el mismo folio: solo la cuenta de la cartera', async () => {
+      await db.receivables.put(rec('AP-0001', 'layaway'));
+      const rows = (await openAccounts('bdc')).filter((a) => a.id === 'AP-0001');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ kind: 'layaway', source: 'receivable' });
+    });
+
+    it('venta a crédito local con el mismo folio que la cartera (apartado) no se repite como crédito', async () => {
+      setSaleSender(null);
+      const r = await sellOnCredit({ ...base, customerId: 'c2', lines: cam });
+      if (!r.ok) throw new Error(r.reason);
+      await db.receivables.put({ ...rec(r.sale.id, 'layaway'), customerId: 'c2' });
+      const rows = (await openAccounts('bdc')).filter((a) => a.id === r.sale.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].kind).toBe('layaway');
+    });
+
+    it('un apartado local y su venta espejo sin origin no aparecen como crédito', async () => {
+      const mirror = (await repos.sale.list('bdc')).find((s) => s.origin === 'layaway');
+      if (!mirror) return;
+      await repos.sale.save({ ...mirror, origin: undefined });
+      const rows = (await openAccounts('bdc')).filter((a) => a.id === mirror.id);
+      expect(rows.every((a) => a.kind === 'layaway')).toBe(true);
+      await repos.sale.save(mirror);
+    });
+  });
+
+  it('pago que ya no está en el equipo: rechazo MISSING con el folio; no se reintenta y se descarta con autorización y auditoría', async () => {
+    const [p] = await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
+    await db.payments.delete(['bdc', p.id]);
+    const r = await drain();
+    expect(crearPago).not.toHaveBeenCalled();
+    expect(r.rejected[0].rejection).toMatchObject({ code: 'MISSING' });
+    expect(r.rejected[0].rejection.message).toContain(p.id);
+    const row = r.rejected[0].item;
+    expect(isMissingRejection(row)).toBe(true);
+    expect(await discardRejected(row.id, '')).toEqual({ ok: false, reason: 'authorization_required' });
+    expect(await discardRejected(row.id, 'Gerente', 'Ana')).toEqual({ ok: true });
+    expect(await db.outbox.get(row.id)).toMatchObject({ status: 'cancelled', serverRef: 'descartado' });
+    expect((await db.audit.toArray()).some((a) => a.action === 'outbox.discard' && a.entity.includes(p.id) && a.authorizedBy === 'Gerente')).toBe(true);
+    expect(useConnection.getState().pending).toBe(await db.outbox.where('status').anyOf('pending', 'rejected').count());
+  });
+
+  it('las filas rechazadas por versiones anteriores («No se encontró el pago …») también se pueden descartar; otros rechazos no', async () => {
+    const legacy = { id: 'X1', idempotencyKey: 'payment:bdc:PG-X', type: 'payment' as const, companyId: 'bdc', payload: { paymentIds: ['PG-X'] }, status: 'rejected' as const, createdAt: '2026-11-01T00:00:00Z' };
+    await db.outbox.bulkPut([
+      { ...legacy, rejection: { code: 'INVALID', message: 'No se encontró el pago PG-X en este equipo.', action: '' } },
+      { ...legacy, id: 'X2', idempotencyKey: 'k2', rejection: { code: 'INVALID', message: 'El servidor no aceptó los datos del pago.', action: '' } }
+    ]);
+    expect(await discardRejected('X1', 'Gerente')).toEqual({ ok: true });
+    expect(await discardRejected('X2', 'Gerente')).toEqual({ ok: false, reason: 'invalid_state' });
+  });
+
+  it('un 4xx de /pagos/ se rechaza con texto de pago, no de venta', async () => {
+    await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001 });
+    crearPago.mockRejectedValue(new ApiError('client', 'x', 400, undefined, 'Saldo insuficiente'));
+    const r = await drain();
+    expect(r.rejected[0].rejection.message).toBe('El servidor no aceptó los datos del pago. (Saldo insuficiente)');
+  });
+
+  it('el turno de la sesión se graba al encolar y viaja como turno; sin turno se manda el contador local', async () => {
+    setTurnoProvider(() => '2');
+    try {
+      const [p] = await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001, amount: 100 });
+      expect((await db.outbox.toArray()).find((x) => x.type === 'payment')?.payload).toMatchObject({ turno: '2' });
+      setTurnoProvider(() => '3'); // otro turno inicia sesión antes de que se envíe: se conserva el de la operación
+      crearPago.mockResolvedValue({ duplicate: false });
+      await drain();
+      expect(crearPago.mock.calls[0][0]).toMatchObject({ folio: p.id, turno: 2 });
+    } finally { setTurnoProvider(null); }
+    await db.outbox.clear();
+    crearPago.mockClear();
+    const [q] = await abono({ id: 'AP-0001', kind: 'layaway', idmaeedo: 7001, amount: 100 });
+    await drain();
+    expect(crearPago.mock.calls[0][0]).toMatchObject({ turno: q.shiftNumber });
   });
 
   it('sin enviador de pagos (mock) la cola sigue usando el simulador', async () => {

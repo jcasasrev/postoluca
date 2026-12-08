@@ -6,6 +6,8 @@ import { repos } from './repositories';
 import type { Tender } from '../domain/payment';
 import type { BranchKey, PayMethod, ReturnDoc, Sale, SaleLine } from './types';
 
+export const UNPAID_RETURN = 'Venta pendiente de pago en caja: no hay importe que reembolsar.';
+
 export interface RegisterReturnInput {
   companyId: string;
   branch: BranchKey;
@@ -37,6 +39,8 @@ async function registerReturnTx(input: RegisterReturnInput): Promise<RegisterRet
   const sale = await repos.sale.byId(companyId, input.saleId);
   if (!sale) return { ok: false, reason: 'not_found' };
   if (!input.authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
+  // Enviada a caja sin pago: no hubo dinero cobrado que reembolsar ni que aplicar a un cambio.
+  if (sale.method === 'caja') return { ok: false, reason: 'invalid', error: UNPAID_RETURN };
   const check = validateReturn(sale, input.requested);
   if (!check.ok) return { ok: false, reason: 'invalid', error: check.error ?? 'Devolución inválida.' };
 
