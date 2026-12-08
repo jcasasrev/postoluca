@@ -16,7 +16,7 @@ Impresión: ver `print-service/README.md`.
 ## Publicar en Vercel
 
 1. Importa este repositorio en Vercel (*Add New Project*). `vercel.json` ya define el build (`npm run build` → `dist/`).
-2. **API:** `vercel.json` reenvía `/api/posnbr/*` a la API de Railway. El navegador habla con el mismo dominio, así que no hace falta CORS. **No definas `VITE_API_URL`.**
+2. **API:** `vercel.json` reenvía `/api/*` (la app usa `/api/postol`) a la API de Railway. El navegador habla con el mismo dominio, así que no hace falta CORS. **No definas `VITE_API_URL`.**
 3. Captura las variables en *Settings → Environment Variables*. Se leen en el build: si cambias una, vuelve a publicar.
 
 | Variable | Valor |
