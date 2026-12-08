@@ -4,3 +4,7 @@ dist
 test-results
 playwright-report
 .env.local
+print-service/.env
+.playwright-mcp/
+imagenes/
+.vercel
