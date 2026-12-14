@@ -85,7 +85,7 @@ export function Topbar({ onSession }: { onSession(): void }) {
                 {prn.detail ? ` ${prn.detail}` : ''} Papel 75 mm (área imprimible 60 mm), 40 columnas. {device.role === 'caja' ? 'El cajón se abre con la venta en efectivo.' : 'Este equipo no abre el cajón.'}
               </p>
               <div className="switch-row" id="deviceInfo">
-                <span>Este equipo: <strong>{device.name}</strong> · {device.role === 'caja' ? 'Caja' : 'Terminal'}</span>
+                <span>Este equipo: <strong>{device.name}</strong> · {device.role === 'caja' ? 'Caja' : 'Terminal'}{printer.route() ? ` · Impresora ${printer.route()}${device.printer ? ' (fija)' : ''}` : ''}</span>
                 <button className="link-btn" id="deviceEdit" onClick={() => { setPop(null); setDeviceOpen(true); }}>Cambiar</button>
               </div>
               <div className="popover-foot">

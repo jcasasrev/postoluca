@@ -27,9 +27,21 @@ Impresión: ver `print-service/README.md`.
 | `VITE_PRINT_MODE` | `service` |
 | `VITE_PRINT_URL` | `/print-service` |
 | `VITE_PRINT_TOKEN` | la misma clave de `print-service/.env` |
+| `VITE_PRINT_POR_SUCURSAL` | `true` (cada sucursal imprime en su propia impresora) |
 | `VITE_COBRAR_VISIBLE` | `false` (muestra «Enviar a caja») |
 | `VITE_VENDER_SIN_EXISTENCIA` | `true` o `false` |
 
 `main` se publica como producción y cada rama como vista previa.
 
-> **Impresión:** Vercel no alcanza el print-service de la tienda. Mientras no exista una URL pública de la PC con la impresora (por ejemplo, un túnel con dominio fijo y un rewrite `/print-service/:path*`), los tickets quedan en cola en cada equipo.
+## Impresión por sucursal
+
+Cada sucursal tiene una PC de caja con su impresora, su print-service y un túnel de Cloudflare `impresora-<KOSU>.postoluca.app` → `HTTP 127.0.0.1:4888`.
+
+```
+App  →  /print-service/<KOSU>/...  →  (vercel.json)  →  https://impresora-<KOSU>.postoluca.app/...  →  print-service  →  impresora
+```
+
+- La app usa la sucursal (KOSU) de la modalidad con la que se inició sesión. En «Este equipo» (PIN de gerente) se puede fijar otra impresora, por ejemplo `005-2` para una segunda caja.
+- Un ticket que queda en cola sale después en la impresora de la sucursal donde se hizo.
+- **Sucursal nueva:** no requiere cambios de código ni de Vercel. Se instala el print-service con `ALLOWED_ORIGINS=https://www.postoluca.app,https://postoluca.app,https://postoluca.vercel.app` y se crea su túnel con el nombre `impresora-<KOSU>`.
+- Sin código de sucursal, `/print-service/*` va a `impresora-005`.

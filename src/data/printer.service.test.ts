@@ -93,6 +93,63 @@ describe('printer (modo service)', () => {
     expect(localStorage.getItem('pos.device.name')).toBe(calls[0].headers['X-Terminal']);
   });
 
+  describe('por sucursal', () => {
+    beforeEach(() => {
+      vi.stubEnv('VITE_PRINT_URL', '/print-service');
+      vi.stubEnv('VITE_PRINT_POR_SUCURSAL', 'true');
+    });
+    const loadWith = async (kosu: string | undefined) => {
+      const mod = await import('./printer');
+      (await import('./device')).resetDeviceMemo();
+      mod.setPrintBranchSource(() => kosu);
+      return mod.printer;
+    };
+
+    it('manda el ticket a la impresora de la sucursal de la sesión, sin la ruta en el cuerpo', async () => {
+      const p = await loadWith('005');
+      await p.print(['a']);
+      expect(calls[0].url).toBe('/print-service/005/print/ticket');
+      expect(JSON.parse(calls[0].body!)).toEqual({ lines: ['a'], openDrawer: false });
+      await p.status();
+      expect(calls[1].url).toBe('/print-service/005/health');
+    });
+
+    it('la impresora fija del equipo manda sobre la sucursal', async () => {
+      localStorage.setItem('pos.device.printer', '005-2');
+      const p = await loadWith('101');
+      await p.print(['a']);
+      expect(calls[0].url).toBe('/print-service/005-2/print/ticket');
+      expect(p.route()).toBe('005-2');
+    });
+
+    it('un ticket atorado sale en la sucursal donde se hizo aunque cambie la sesión', async () => {
+      let kosu = '005';
+      const mod = await import('./printer');
+      (await import('./device')).resetDeviceMemo();
+      mod.setPrintBranchSource(() => kosu);
+      responder = () => { throw new Error('down'); };
+      await mod.printer.print(['a']);
+      kosu = '101';
+      responder = () => json(200, { ok: true });
+      expect(await mod.printer.retry()).toBe(1);
+      expect(calls.at(-1)!.url).toBe('/print-service/005/print/ticket');
+    });
+
+    it('sin sesión ni impresora fija usa la ruta general', async () => {
+      const p = await loadWith(undefined);
+      await p.print(['a']);
+      expect(calls[0].url).toBe('/print-service/print/ticket');
+    });
+  });
+
+  it('sin VITE_PRINT_POR_SUCURSAL la sucursal no cambia la ruta', async () => {
+    const mod = await import('./printer');
+    (await import('./device')).resetDeviceMemo();
+    mod.setPrintBranchSource(() => '005');
+    await mod.printer.print(['a']);
+    expect(calls[0].url).toBe('http://localhost:4888/print/ticket');
+  });
+
   it('una terminal imprime pero nunca abre el cajón de la caja', async () => {
     localStorage.setItem('pos.device.role', 'terminal');
     const p = await load();

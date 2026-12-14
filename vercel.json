@@ -4,6 +4,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "https://backendnaheldonnabor-production.up.railway.app/api/$1" },
-    { "source": "/print-service/(.*)", "destination": "https://impresora-01.postoluca.app/$1" }
+    { "source": "/print-service/:code([a-z]*[0-9][a-z0-9]*(?:-[0-9]+)?)/:path*", "destination": "https://impresora-:code.postoluca.app/:path*" },
+    { "source": "/print-service/(.*)", "destination": "https://impresora-005.postoluca.app/$1" }
   ]
 }

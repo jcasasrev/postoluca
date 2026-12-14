@@ -6,4 +6,5 @@ interface ImportMetaEnv {
 interface ImportMetaEnv {
   readonly VITE_POS_KOSU?: string;
   readonly VITE_POS_KOBO?: string;
+  readonly VITE_PRINT_POR_SUCURSAL?: string;
 }

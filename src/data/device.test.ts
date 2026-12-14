@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from './db';
-import { cleanDeviceName, getDevice, resetDeviceMemo, setDevice } from './device';
+import { cleanDeviceName, cleanPrinterCode, getDevice, resetDeviceMemo, setDevice } from './device';
 
 describe('device', () => {
   beforeEach(async () => { localStorage.clear(); resetDeviceMemo(); await db.audit.clear(); });
@@ -20,6 +20,17 @@ describe('device', () => {
     expect(getDevice()).toEqual(after);
     const [row] = await db.audit.toArray();
     expect(row).toMatchObject({ action: 'device.config', user: 'Ana', authorizedBy: 'Gerente', before, after });
+  });
+
+  it('la impresora fija se guarda limpia y vacía vuelve a la de la sucursal', async () => {
+    const ctx = { companyId: 'bdc', user: 'Ana', authorizedBy: 'Gerente' };
+    expect((await setDevice({ name: 'Caja 2', role: 'caja', printer: ' 005-2 ' }, ctx)).printer).toBe('005-2');
+    resetDeviceMemo();
+    expect(getDevice().printer).toBe('005-2');
+    expect((await setDevice({ name: 'Caja 2', role: 'caja', printer: '' }, ctx)).printer).toBeUndefined();
+    resetDeviceMemo();
+    expect(getDevice().printer).toBeUndefined();
+    expect(cleanPrinterCode('Suc. T01!')).toBe('suct01');
   });
 
   it('el nombre queda en ASCII para viajar en un encabezado HTTP', () => {

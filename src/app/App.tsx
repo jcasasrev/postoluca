@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { API_MODE } from '../api';
+import { setPrintBranchSource } from '../data/printer';
 import { seedIfEmpty } from '../data/seed';
 import { refreshModalityFolios, syncCatalogNow, syncEmpresaNow } from './sync';
 import { Login } from '../features/login/Login';
@@ -9,6 +10,9 @@ import { useSession } from '../stores/session';
 import { SpriteSheet } from '../ui/Icon';
 import { Toasts } from '../ui/Toasts';
 import { Shell } from './Shell';
+
+// Cada ticket se imprime en la impresora de la sucursal de la modalidad con la que se inició sesión.
+setPrintBranchSource(() => useSession.getState().user?.modality?.kosu);
 
 export function App() {
   const user = useSession((s) => s.user);

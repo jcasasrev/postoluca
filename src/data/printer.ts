@@ -4,21 +4,34 @@
  *   `VITE_PRINT_URL` puede ser relativa (`/print-service`): el servidor del POS la reenvía a la PC con la impresora,
  *   así tablets y celulares de la tienda imprimen ahí aunque el POS se abra por https (ver vite.config.ts).
  *   `VITE_PRINT_TOKEN` viaja en `X-Print-Token` si el servicio exige clave.
+ *   `VITE_PRINT_POR_SUCURSAL=true`: cada ticket va a `<VITE_PRINT_URL>/<código>`, donde el código es la impresora fija
+ *   del equipo o, si no tiene, la sucursal (KOSU) de la modalidad. En Vercel, `/print-service/<código>/*` se reenvía
+ *   al túnel `impresora-<código>` de esa sucursal (ver vercel.json).
  * - cualquier otro valor (por defecto `mock`): simulador en memoria, para desarrollo y pruebas.
  * Un trabajo que no se pudo imprimir queda en cola (persistida) y nunca se descarta en silencio.
  */
-import { getDevice } from './device';
+import { cleanPrinterCode, getDevice } from './device';
 
 export type PrintMode = 'service' | 'mock';
 export interface PrintResult { ok: boolean; queued: boolean; error?: string }
 export interface PrintOptions { openDrawer?: boolean }
 export interface PrinterStatus { state: 'ready' | 'offline' | 'unavailable' | 'unknown'; printer?: string; detail?: string; columns?: number }
 
-interface Job { lines: string[]; openDrawer: boolean }
+/** `route`: impresora destino fijada al encolar, para que un ticket atorado salga en la sucursal donde se hizo. */
+interface Job { lines: string[]; openDrawer: boolean; route?: string }
 
 const MODE: PrintMode = (import.meta.env?.VITE_PRINT_MODE as string) === 'service' ? 'service' : 'mock';
 const BASE = ((import.meta.env?.VITE_PRINT_URL as string) || 'http://localhost:4888').replace(/\/+$/, '');
 const TOKEN = ((import.meta.env?.VITE_PRINT_TOKEN as string) || '').trim();
+const BY_BRANCH = (import.meta.env?.VITE_PRINT_POR_SUCURSAL as string) === 'true';
+
+/** Sucursal de la sesión; la registra la app al arrancar (evita que este módulo dependa del store de sesión). */
+let branchOf: () => string | undefined = () => undefined;
+export const setPrintBranchSource = (fn: () => string | undefined) => { branchOf = fn; };
+
+/** Código de la impresora destino: la fija del equipo o la de la sucursal; vacío = sin enrutar por sucursal. */
+export const printRoute = (): string => (BY_BRANCH ? getDevice().printer || cleanPrinterCode(branchOf() ?? '') : '');
+const baseFor = (route: string) => (route ? `${BASE}/${route}` : BASE);
 const TIMEOUT_MS = 8000;
 const NO_DRAWER = 'Este equipo es una terminal: no controla el cajón de dinero.';
 const QUEUE_KEY = 'pos.print.queue';
@@ -35,11 +48,11 @@ const persist = () => {
   try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue)); } catch { /* sin storage: la cola vive en memoria */ }
 };
 
-async function call(path: string, init?: RequestInit): Promise<{ status: number; body: { ok?: boolean; error?: string } & Record<string, unknown> }> {
+async function call(path: string, init?: RequestInit, route = printRoute()): Promise<{ status: number; body: { ok?: boolean; error?: string } & Record<string, unknown> }> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(BASE + path, { ...init, signal: ctl.signal, headers: {
+    const res = await fetch(baseFor(route) + path, { ...init, signal: ctl.signal, headers: {
       'Content-Type': 'application/json',
       'X-Terminal': getDevice().name,
       ...(TOKEN ? { 'X-Print-Token': TOKEN } : {})
@@ -59,7 +72,8 @@ async function send(job: Job): Promise<{ ok: boolean; fatal?: boolean; error?: s
     return { ok: true };
   }
   try {
-    const { status, body } = await call('/print/ticket', { method: 'POST', body: JSON.stringify(job) });
+    const payload = { lines: job.lines, openDrawer: job.openDrawer };
+    const { status, body } = await call('/print/ticket', { method: 'POST', body: JSON.stringify(payload) }, job.route ?? printRoute());
     if (status === 200 && body.ok) { last = job.lines; return { ok: true }; }
     return { ok: false, fatal: status >= 400 && status < 500, error: body.error ?? `Error ${status}` };
   } catch {
@@ -72,7 +86,8 @@ export const printer = {
 
   async print(lines: string[], opts: PrintOptions = {}): Promise<PrintResult> {
     // Una terminal (tablet, celular, PC de piso) imprime en la caja pero nunca abre su cajón.
-    const job: Job = { lines, openDrawer: opts.openDrawer === true && getDevice().role === 'caja' };
+    const route = printRoute();
+    const job: Job = { lines, openDrawer: opts.openDrawer === true && getDevice().role === 'caja', ...(route ? { route } : {}) };
     const r = await send(job);
     if (r.ok) return { ok: true, queued: false };
     if (r.fatal) return { ok: false, queued: false, error: r.error };
@@ -126,6 +141,9 @@ export const printer = {
       return { ok: false, queued: false, error: 'El servicio de impresión no responde.' };
     }
   },
+
+  /** Impresora a la que va este equipo ahora (para mostrarla en pantalla); vacío = la única configurada. */
+  route: () => printRoute(),
 
   setAvailable(value: boolean) { available = value; },
   isAvailable: () => available,
