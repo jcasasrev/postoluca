@@ -10,6 +10,7 @@ import { completeSale } from './saleService';
 import { createLayaway, sellOnCredit } from './creditService';
 import { createPaymentSender } from './paymentSender';
 import { createSaleSender } from './saleSender';
+import { printableFolio } from './saleFolio';
 import { repos } from './repositories';
 import { seedIfEmpty } from './seed';
 import { clearProductIndex } from './repositories/product.repo';
@@ -146,6 +147,35 @@ describe('envío de ventas desde la outbox', () => {
     expect(await db.outbox.toArray()).toMatchObject([{ status: 'done', serverRef: 'SRV-1', attempts: 1 }]);
   });
 
+  it('el nudo que devuelve el servidor se guarda en la venta y es el folio que se imprime', async () => {
+    const s = await sale();
+    crearVenta.mockResolvedValue({ duplicate: false, serverFolio: s.id, serverId: 77, nudo: '0000316174' });
+    expect(await printableFolio('bdc', s.id)).toEqual({ folio: '0000316174', fromServer: true });
+    expect(await repos.sale.byId('bdc', s.id)).toMatchObject({ nudo: '0000316174', idmaeedo: 77 });
+    expect((await db.outbox.toArray())[0]).toMatchObject({ status: 'done', serverRef: '0000316174' });
+  });
+
+  it('sin nudo, sin conexión o con el servidor caído se imprime el folio local y la venta sigue en cola', async () => {
+    const s1 = await sale();
+    crearVenta.mockResolvedValue({ duplicate: false });
+    expect(await printableFolio('bdc', s1.id)).toEqual({ folio: s1.id, fromServer: false });
+    const s2 = await sale();
+    crearVenta.mockRejectedValue(new ApiError('network', 'x'));
+    expect(await printableFolio('bdc', s2.id)).toEqual({ folio: s2.id, fromServer: false });
+    expect(crearVenta).toHaveBeenCalledTimes(2); // un solo intento por venta: no se queda esperando
+    useConnection.getState().setOnline(false);
+    expect(await printableFolio('bdc', s2.id)).toEqual({ folio: s2.id, fromServer: false });
+    expect(crearVenta).toHaveBeenCalledTimes(2);
+    expect((await db.outbox.toArray()).find((r) => r.idempotencyKey === `sale:bdc:${s2.id}`)?.status).toBe('pending');
+  });
+
+  it('si el servidor tarda más de la espera, se imprime con el folio local', async () => {
+    const s = await sale();
+    crearVenta.mockImplementation(() => new Promise((res) => setTimeout(() => res({ duplicate: false, nudo: '9' }), 200)));
+    expect(await printableFolio('bdc', s.id, 20)).toEqual({ folio: s.id, fromServer: false });
+    await drain(); // deja terminar el envío en curso
+  });
+
   it('red o servidor caído: sigue pendiente, corta la corrida y conserva el orden', async () => {
     await sale(); await sale();
     crearVenta.mockRejectedValue(new ApiError('network', 'Sin conexión con el servidor.'));
@@ -250,6 +280,13 @@ describe('crearVenta (cliente HTTP)', () => {
     expect(await a.crearVenta(body, 'sale:bdc:T-1')).toEqual({ duplicate: false, serverFolio: 'S-9' });
     expect(seen?.url).toBe('/ventas/');
     expect(seen?.headers['Idempotency-Key']).toBe('sale:bdc:T-1');
+  });
+
+  it('devuelve el nudo de la respuesta, en la raíz o dentro de un objeto, sin importar mayúsculas', async () => {
+    expect(await api(() => ({ status: 200, data: { success: true, folio: 'S-9', nudo: '0000316174' } })).crearVenta(body, 'k')).toMatchObject({ serverFolio: 'S-9', nudo: '0000316174' });
+    expect(await api(() => ({ status: 200, data: { success: true, data: { NUDO: 316175 } } })).crearVenta(body, 'k')).toMatchObject({ nudo: '316175' });
+    expect(await api(() => ({ status: 200, data: { success: true, documento: [{ nudo: ' 0000316176 ' }] } })).crearVenta(body, 'k')).toMatchObject({ nudo: '0000316176' });
+    expect((await api(() => ({ status: 200, data: { success: true, nudo: '' } })).crearVenta(body, 'k')).nudo).toBeUndefined();
   });
 
   it('409 y «ya existe» son duplicado; success:false es error con el mensaje del servidor; 500 es server', async () => {

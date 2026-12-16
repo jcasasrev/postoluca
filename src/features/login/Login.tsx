@@ -30,8 +30,8 @@ export function Login() {
 
   // Los turnos no dependen del usuario: se cargan al abrir la pantalla.
   useEffect(() => { if (IS_API) void loadTurnos(); }, [loadTurnos]);
-  // Credenciales validadas: con una sola modalidad queda elegida; al editar usuario/contraseña se vacía.
-  useEffect(() => { setModalityCode(pending?.modalities.length === 1 ? pending.modalities[0]!.code : ''); }, [pending]);
+  // Credenciales validadas: queda elegida la modalidad configurada del usuario (la primera); al editar usuario/contraseña se vacía.
+  useEffect(() => { setModalityCode(pending?.modalities[0]?.code ?? ''); }, [pending]);
   // Al salir de la pantalla se olvidan las credenciales validadas.
   useEffect(() => () => cancelPending(), [cancelPending]);
 
@@ -77,13 +77,19 @@ export function Login() {
       }
       if (!(await verify())) return;
       if (!turnos.length) await loadTurnos();
-      const modality = modalityCode || (useSession.getState().pending?.modalities.length === 1 ? useSession.getState().pending!.modalities[0]!.code : '');
+      const modality = modalityCode || useSession.getState().pending?.modalities[0]?.code || '';
       if (!modality || !turnoId) {
         setInvalid({ modality: !modality, turno: !turnoId });
         setMessage({ text: !modality ? 'Elige tu modalidad para continuar.' : useSession.getState().turnosError ?? 'Elige tu turno para continuar.' });
         return;
       }
-      if (!(await enterWith(modality, turnoId))) setMessage({ text: 'La modalidad o el turno ya no están disponibles. Vuelve a elegirlos.' });
+      try {
+        if (!(await enterWith(modality, turnoId))) setMessage({ text: 'La modalidad o el turno ya no están disponibles. Vuelve a elegirlos.' });
+      } catch (err) {
+        // Otra modalidad de la lista que no se pudo usar (sin caja configurada, no existe, sin conexión).
+        setInvalid({ modality: true });
+        setMessage({ text: err instanceof Error && err.message ? err.message : `No se pudo usar la modalidad ${modality}.` });
+      }
     } finally {
       setBusy(false);
     }
@@ -172,10 +178,21 @@ export function Login() {
                     onChange={(e) => { setModalityCode(e.target.value); setInvalid((v) => ({ ...v, modality: false })); setMessage(null); }}
                   >
                     {!pending && <option value="">{checking ? 'Validando usuario…' : 'Escribe usuario y contraseña'}</option>}
-                    {pending && pending.modalities.length > 1 && <option value="">Elige tu modalidad</option>}
-                    {pending?.modalities.map((m) => (
-                      <option key={m.code} value={m.code}>{m.code} · Caja {m.register} · Suc. {m.kosu}</option>
-                    ))}
+                    {pending && !pending.modalities.length && <option value="">Elige tu modalidad</option>}
+                    {pending && (pending.others.length ? (
+                      <>
+                        <optgroup label="Tu modalidad">
+                          {pending.modalities.map((m) => <option key={m.code} value={m.code}>{m.code} · Caja {m.register} · Suc. {m.kosu}</option>)}
+                        </optgroup>
+                        <optgroup label="Otras modalidades">
+                          {pending.others.map((o) => (
+                            <option key={o.code} value={o.code}>
+                              {[o.code, o.register && `Caja ${o.register}`, o.kosu && `Suc. ${o.kosu}`, o.name].filter(Boolean).join(' · ')}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    ) : pending.modalities.map((m) => <option key={m.code} value={m.code}>{m.code} · Caja {m.register} · Suc. {m.kosu}</option>))}
                   </select>
                   <Icon name="i-chevron-down" />
                 </span>

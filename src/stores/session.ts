@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Role } from '../domain/types';
 import { clearModalityFolios, seedModalityFolios } from '../data/repositories/folio.repo';
 import type { BranchKey, Modality, Turno } from '../data/types';
+import type { ModalidadOpcion } from '../api/posnbr';
 import { useCart } from './cart';
 import { PERMISOS_SESION } from '../domain/permissions';
 
@@ -90,7 +91,13 @@ function loginError(e: unknown): string {
 interface SessionState {
   user: User | null;
   /** Credenciales ya validadas (api) con sus modalidades, a la espera de elegir modalidad y turno en el formulario. */
-  pending: { user: User; modalities: Modality[] } | null;
+  pending: {
+    user: User;
+    /** Modalidades asignadas al usuario, ya resueltas (sucursal, bodega, caja). La primera es la que se propone por defecto. */
+    modalities: Modality[];
+    /** Las demás modalidades de `GET /lista-modalidades/`, para cambiar si hace falta; se resuelven al entrar. Vacía si la lista falló. */
+    others: ModalidadOpcion[];
+  } | null;
   /** Turnos del backend (`GET /turnos/`) para el formulario de inicio de sesión; no dependen del usuario. */
   turnos: Turno[];
   /** Mensaje si no se pudieron cargar los turnos. */
@@ -98,7 +105,7 @@ interface SessionState {
   loadTurnos(): Promise<void>;
   /** Valida credenciales. En api no entra: deja `pending` con las modalidades del usuario (luego `enterWith`). */
   login(username: string, password: string): Promise<LoginOutcome>;
-  /** Entra con la modalidad y el turno elegidos; false si alguno no está en las listas. */
+  /** Entra con la modalidad y el turno elegidos; false si alguno no está en las listas. Lanza si una modalidad de la lista general no se puede usar. */
   enterWith(modalityCode: string, turnoId: string): Promise<boolean>;
   /** Olvida las credenciales validadas (al editar usuario o contraseña). */
   cancelPending(): void;
@@ -155,8 +162,13 @@ export const useSession = create<SessionState>((set, get) => {
         const res = await posnbr.login(username.trim(), password);
         if (!res) return { ok: false, error: BAD_CREDENTIALS };
         if (!res.modalities.length) return { ok: false, error: 'Tu usuario no tiene una modalidad asignada. Pide a la administración que la configure.' };
-        const modalities = await Promise.all(res.modalities.map((c) => posnbr.modalidad(c)));
-        set({ pending: { user: apiUser(res.code, res.name), modalities } });
+        // La lista general es opcional: si falla (o el endpoint aún no existe) se entra solo con las modalidades del usuario.
+        const [modalities, lista] = await Promise.all([
+          Promise.all(res.modalities.map((c) => posnbr.modalidad(c))),
+          posnbr.listaModalidades().catch((): ModalidadOpcion[] => [])
+        ]);
+        const own = new Set(modalities.map((m) => m.code));
+        set({ pending: { user: apiUser(res.code, res.name), modalities, others: lista.filter((o) => !own.has(o.code)) } });
         return { ok: true, needsChoice: true };
       } catch (e) {
         return { ok: false, error: loginError(e) };
@@ -164,9 +176,15 @@ export const useSession = create<SessionState>((set, get) => {
     },
     async enterWith(modalityCode, turnoId) {
       const p = get().pending;
-      const m = p?.modalities.find((x) => x.code === modalityCode);
       const t = get().turnos.find((x) => x.id === turnoId);
-      if (!p || !m || !t) return false;
+      if (!p || !t) return false;
+      let m = p.modalities.find((x) => x.code === modalityCode);
+      if (!m && p.others.some((x) => x.code === modalityCode)) {
+        // Modalidad distinta a la asignada: se consulta su sucursal, bodega y caja (lanza ApiError con el motivo si no sirve).
+        const { posnbr } = await import('../api');
+        m = await posnbr.modalidad(modalityCode);
+      }
+      if (!m) return false;
       await enter(p.user, m, t);
       return true;
     },

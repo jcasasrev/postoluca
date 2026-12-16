@@ -1,7 +1,7 @@
 import { AxiosError, type AxiosAdapter } from 'axios';
 import { describe, expect, it } from 'vitest';
 import { createApiClient } from './client';
-import { createPosnbr, mapCustomer, mapEmpresa, mapLogin, pickCliente, mapModalidad, mapProduct, type RawCliente, type RawProducto } from './posnbr';
+import { createPosnbr, mapCustomer, mapEmpresa, mapListaModalidades, mapLogin, pickCliente, mapModalidad, mapProduct, type RawCliente, type RawProducto } from './posnbr';
 
 const raw: RawProducto = {
   codigo: 'ABRA000030000', descripcion: 'ABRAZ P/CAMBIO DOBLE C/GUIA', publico: 14, mayoreo: 13.7,
@@ -354,5 +354,32 @@ describe('articuloTaller', () => {
   it('false si la lista viene vacía; una respuesta sin lista es un error (no se asume nada)', async () => {
     expect(await client(() => ({ success: true, articulosTaller: [] })).articuloTaller('LLAN260290362')).toBe(false);
     await expect(client(() => ({ success: true })).articuloTaller('X')).rejects.toThrow();
+  });
+});
+
+describe('mapListaModalidades (GET /lista-modalidades/)', () => {
+  it('acepta arreglo en la raíz o en una llave, textos u objetos, y quita repetidos y vacíos', () => {
+    expect(mapListaModalidades(['TID01 ', 'TI005', 'TID01', ''])).toEqual([{ code: 'TID01' }, { code: 'TI005' }]);
+    expect(mapListaModalidades({ success: true, modalidades: [{ MODALIDAD: 'TI005 ', DESCRIPCION: 'SUCURSAL 005 ' }, { modalidad: 'TID01' }] }))
+      .toEqual([{ code: 'TI005', name: 'SUCURSAL 005' }, { code: 'TID01' }]);
+    expect(mapListaModalidades({ data: [{ codigo: 'X1' }] })).toEqual([{ code: 'X1' }]);
+  });
+
+  it('formato real del backend: arreglo bajo «modalidades» con sucursal y caja (y la versión anterior bajo «turnos»)', () => {
+    const rows = [
+      { MODALIDAD: 'TI001', ESUCURSAL: '001', EBODEGA: '001', ECAJA: '01' },
+      { MODALIDAD: 'TI005', ESUCURSAL: '005', EBODEGA: '005', ECAJA: '05' }
+    ];
+    expect(mapListaModalidades({ success: true, turnos: rows })).toHaveLength(2);
+    const real = { success: true, message: 'Modalidad Obtenidos correctamente:', modalidades: [
+      { MODALIDAD: 'TI001', ESUCURSAL: '001', EBODEGA: '001', ECAJA: '01' },
+      { MODALIDAD: 'TI005', ESUCURSAL: '005', EBODEGA: '005', ECAJA: '05' }
+    ] };
+    expect(mapListaModalidades(real)).toEqual([{ code: 'TI001', kosu: '001', register: '01' }, { code: 'TI005', kosu: '005', register: '05' }]);
+  });
+
+  it('success:false o sin arreglo es error', () => {
+    expect(() => mapListaModalidades({ success: false, message: 'x' })).toThrow(/lista de modalidades/);
+    expect(() => mapListaModalidades({ success: true })).toThrow(/inesperada/);
   });
 });

@@ -4,7 +4,7 @@ import { db } from '../data/db';
 import { repos } from '../data/repositories';
 import { ApiError } from '../api/errors';
 
-const posnbr = vi.hoisted(() => ({ login: vi.fn(), modalidad: vi.fn(), permiso: vi.fn(), turnos: vi.fn() }));
+const posnbr = vi.hoisted(() => ({ login: vi.fn(), modalidad: vi.fn(), permiso: vi.fn(), turnos: vi.fn(), listaModalidades: vi.fn() }));
 vi.mock('../api', () => ({ API_MODE: 'api', posnbr, catalogSource: () => ({}), setToken: () => {} }));
 
 import { useSession } from './session';
@@ -22,6 +22,8 @@ beforeEach(async () => {
   posnbr.permiso.mockResolvedValue(false);
   posnbr.turnos.mockReset();
   posnbr.turnos.mockResolvedValue(TURNOS);
+  posnbr.listaModalidades.mockReset();
+  posnbr.listaModalidades.mockResolvedValue([]);
 });
 
 describe('login contra el backend', () => {
@@ -59,6 +61,22 @@ describe('login contra el backend', () => {
     expect(await useSession.getState().enterWith('TID02', '1')).toBe(true);
     expect(useSession.getState().user).toMatchObject({ modality: { register: '02' }, turno: { id: '1' } });
     expect(useSession.getState().pending).toBeNull();
+  });
+
+  it('la lista general agrega las demás modalidades; si falla, se entra solo con las del usuario', async () => {
+    posnbr.login.mockResolvedValue({ code: 'JCR', name: 'JCR', modalities: ['TID01'] });
+    posnbr.modalidad.mockImplementation(async (c: string) => mod(c, c === 'TID01' ? '01' : '05'));
+    posnbr.listaModalidades.mockResolvedValue([{ code: 'TID01' }, { code: 'TI005' }]);
+    await useSession.getState().loadTurnos();
+    await useSession.getState().login('JCR', 'QUERY');
+    expect(useSession.getState().pending).toMatchObject({ modalities: [{ code: 'TID01' }], others: [{ code: 'TI005' }] });
+    expect(await useSession.getState().enterWith('TI005', '1')).toBe(true);
+    expect(useSession.getState().user).toMatchObject({ modality: { code: 'TI005', register: '05' } });
+
+    useSession.getState().logout();
+    posnbr.listaModalidades.mockRejectedValue(new ApiError('client', 'x', 404));
+    expect(await useSession.getState().login('JCR', 'QUERY')).toEqual({ ok: true, needsChoice: true });
+    expect(useSession.getState().pending).toMatchObject({ modalities: [{ code: 'TID01' }], others: [] });
   });
 
   it('una modalidad o un turno que no están en las listas no abren sesión; sin credenciales validadas tampoco', async () => {

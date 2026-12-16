@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sellOnCredit, termDays } from '../../data/creditService';
 import { printer } from '../../data/printer';
+import { printableFolio } from '../../data/saleFolio';
 import { repos } from '../../data/repositories';
 import { priceListLabel } from '../../domain/customerPricing';
 import { creditTicket } from './creditTickets';
@@ -64,10 +65,11 @@ export function CreditModal({ open, onClose, onPickCustomer, onDone }: { open: b
     });
     if (!r.ok) { setDenied(r.reason); return; }
     const listName = priceListLabel(useCart.getState().pricing).replace(/^Taller −/, 'taller ') || undefined;
-    const print = await printer.print(creditTicket(ctx, r.sale, r.customer.balance, listName)); // sin efectivo: no abre el cajón
+    const { folio } = await printableFolio(ctx.companyId, r.sale.id); // nudo del servidor (o folio local si no responde)
+    const print = await printer.print(creditTicket(ctx, r.sale, r.customer.balance, listName, folio)); // sin efectivo: no abre el cajón
     await useShift.getState().load(ctx.companyId);
     clear();
-    show(`Venta ${r.sale.id} a crédito guardada para ${r.customer.name}. ${print.ok ? 'Ticket impreso.' : print.queued ? 'Ticket en cola de impresión.' : `No se pudo imprimir: ${print.error ?? 'error'}`}`, print.ok ? undefined : 'warn');
+    show(`Venta ${folio} a crédito guardada para ${r.customer.name}. ${print.ok ? 'Ticket impreso.' : print.queued ? 'Ticket en cola de impresión.' : `No se pudo imprimir: ${print.error ?? 'error'}`}`, print.ok ? undefined : 'warn');
     onDone();
     onClose();
   });

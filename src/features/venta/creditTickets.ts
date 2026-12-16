@@ -11,9 +11,9 @@ const header = (ctx: Ctx) => ({
 });
 
 /** Ticket de una venta a crédito recién guardada (`customerBalance` = saldo total del cliente después de la venta). */
-export function creditTicket(ctx: Ctx, sale: Sale, customerBalance: number, priceListName?: string): string[] {
+export function creditTicket(ctx: Ctx, sale: Sale, customerBalance: number, priceListName?: string, folio = sale.nudo ?? sale.id): string[] {
   return renderTicket({
-    ...header(ctx), folio: sale.id, date: new Date(sale.createdAt), customerName: sale.customerName, kind: 'credit',
+    ...header(ctx), folio, date: new Date(sale.createdAt), customerName: sale.customerName, kind: 'credit',
     lines: sale.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.price, discount: l.discount, listPrice: l.listPrice })),
     priceListName, payments: [], change: 0,
     account: { terms: sale.methodLabel, dueDate: sale.creditDue, balance: sale.creditBalance ?? sale.total, customerBalance }

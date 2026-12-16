@@ -176,6 +176,38 @@ export function mapModalidad(code: string, raw: RawModalidad): Modality {
   return m;
 }
 
+/** Modalidad de la lista general (`GET /lista-modalidades/`): solo código y, si viene, descripción. */
+export interface ModalidadOpcion { code: string; name?: string; kosu?: string; register?: string }
+
+/**
+ * Lista de modalidades. El backend responde `{ success, modalidades: [{ MODALIDAD, ESUCURSAL, EBODEGA, ECAJA }] }`.
+ * También acepta el arreglo en la raíz o bajo otra llave (una versión anterior lo mandaba en `turnos`), y cada elemento como texto o como objeto con el código en
+ * `MODALIDAD`/`modalidad`/`codigo`/`KOMO` (sin importar mayúsculas). Sin repetidos ni vacíos.
+ */
+export function mapListaModalidades(data: unknown): ModalidadOpcion[] {
+  const d = data as Record<string, unknown> | null;
+  if (d && !Array.isArray(d) && d.success === false) throw new ApiError('client', 'No se pudo obtener la lista de modalidades.', undefined, undefined, typeof d.message === 'string' ? d.message : undefined);
+  const arr = Array.isArray(d) ? d
+    : [d?.modalidades, d?.turnos, d?.listaModalidades, d?.lista, d?.data, d?.documento].find(Array.isArray) ?? Object.values(d ?? {}).find(Array.isArray);
+  if (!Array.isArray(arr)) throw new ApiError('client', 'Respuesta inesperada del servidor.');
+  const pickKey = (o: Record<string, unknown>, keys: string[]) => {
+    for (const [k, v] of Object.entries(o)) if (keys.includes(k.toLowerCase()) && (typeof v === 'string' || typeof v === 'number')) return clean(String(v));
+    return '';
+  };
+  const out = new Map<string, ModalidadOpcion>();
+  for (const item of arr) {
+    const code = typeof item === 'string' || typeof item === 'number' ? clean(String(item))
+      : item && typeof item === 'object' ? pickKey(item as Record<string, unknown>, ['modalidad', 'codigo', 'komo', 'code']) : '';
+    if (!code || out.has(code)) continue;
+    const o = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+    const name = pickKey(o, ['descripcion', 'nombre', 'nokomo', 'name']);
+    const kosu = pickKey(o, ['esucursal', 'sucursal', 'kosu']);
+    const register = pickKey(o, ['ecaja', 'caja']);
+    out.set(code, { code, ...(name && name !== code ? { name } : {}), ...(kosu ? { kosu } : {}), ...(register ? { register } : {}) });
+  }
+  return [...out.values()];
+}
+
 /** Respuesta de `GET /turnos/`: `{ success, turnos: [{ idTurno: "1", Turno: "TURNO 1   " }] }` (nombre CHAR con relleno). */
 export interface RawTurno { idTurno?: string | number | null; Turno?: string | null }
 
@@ -265,6 +297,26 @@ function parsePage(data: unknown): ProductosPage {
   return { items: d.data as RawProducto[], nextCursor: next };
 }
 
+/** Campo `nudo` de la respuesta (sin importar mayúsculas), en la raíz o un nivel adentro (`data`, `venta`, `documento`…). */
+export function findNudo(data: unknown, depth = 0): string | undefined {
+  if (!data || typeof data !== 'object' || depth > 2) return undefined;
+  const items = Array.isArray(data) ? data.slice(0, 1) : [data];
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    for (const [k, v] of Object.entries(item)) {
+      if (k.toLowerCase() === 'nudo' && (typeof v === 'string' || typeof v === 'number')) {
+        const s = String(v).trim();
+        if (s) return s;
+      }
+    }
+    for (const v of Object.values(item)) {
+      const found = typeof v === 'object' ? findNudo(v, depth + 1) : undefined;
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 const MAX_PAGES = 500; // tope de seguridad contra cursores que no avanzan
 
 export function createPosnbr(http: AxiosInstance) {
@@ -273,7 +325,7 @@ export function createPosnbr(http: AxiosInstance) {
    * POST idempotente de un documento (venta, pago). El folio lo envía el POS y la `Idempotency-Key` es estable entre reintentos.
    * Éxito: `{ duplicate:false }`; si el servidor ya tenía ese folio: `{ duplicate:true }` (reenvío seguro). Cualquier otro caso lanza ApiError.
    */
-  async function postDocument(path: string, what: string, body: unknown, idempotencyKey: string): Promise<{ duplicate: boolean; serverFolio?: string; serverId?: number | string }> {
+  async function postDocument(path: string, what: string, body: unknown, idempotencyKey: string): Promise<{ duplicate: boolean; serverFolio?: string; serverId?: number | string; nudo?: string }> {
     let data: { success?: boolean; folio?: unknown; NumDocumento?: unknown; nudo?: unknown; IDMAEEDO?: unknown; idmaeedo?: unknown; message?: string; error?: string } | undefined;
     try {
       data = (await http.post(path, body, { headers: { 'Idempotency-Key': idempotencyKey } })).data;
@@ -289,7 +341,9 @@ export function createPosnbr(http: AxiosInstance) {
     const f = data?.folio ?? data?.NumDocumento ?? data?.nudo; // el folio asignado por el servidor (ventas: folio; pendientes: NumDocumento)
     // Id del documento en el servidor, si la respuesta lo trae (lo necesitan los abonos de `POST /pagos/`).
     const serverId = idmaeedo(data?.IDMAEEDO ?? data?.idmaeedo);
-    return { duplicate: false, serverFolio: typeof f === 'string' || typeof f === 'number' ? clean(String(f)) : undefined, ...(serverId !== undefined ? { serverId } : {}) };
+    // NUDO: número de documento que asigna el servidor; es el folio que se imprime en el ticket.
+    const nudo = findNudo(data);
+    return { duplicate: false, serverFolio: typeof f === 'string' || typeof f === 'number' ? clean(String(f)) : undefined, ...(serverId !== undefined ? { serverId } : {}), ...(nudo ? { nudo } : {}) };
   }
   return {
     async health(): Promise<boolean> {
@@ -303,6 +357,8 @@ export function createPosnbr(http: AxiosInstance) {
       if (!Array.isArray(rows) || !rows.length) throw new ApiError('client', `La modalidad ${code} no existe.`);
       return mapModalidad(code, rows[0] as RawModalidad);
     },
+    /** Todas las modalidades, para que el usuario pueda cambiar la que trae asignada (`GET /lista-modalidades/`). */
+    listaModalidades: async (): Promise<ModalidadOpcion[]> => mapListaModalidades((await http.get('/lista-modalidades/')).data),
     /** Turnos de trabajo para elegir al iniciar sesión (`GET /turnos/`). */
     turnos: async (): Promise<Turno[]> => mapTurnos((await http.get('/turnos/')).data),
     /** ¿El funcionario `kous` tiene el permiso `koop` (p. ej. ST000001)? 404 = sin permiso; red o 5xx lanzan para que quien llama decida. */

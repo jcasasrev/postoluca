@@ -83,6 +83,8 @@ export interface Sale {
   observation?: string;
   /** `IDMAEEDO` del documento en el servidor, si la respuesta de `POST /ventas/` lo devolvió (se usa al abonar). */
   idmaeedo?: number | string;
+  /** `nudo` (número de documento) que asignó el servidor al grabar la venta: es el folio que se imprime. */
+  nudo?: string;
 }
 
 export interface Shift {

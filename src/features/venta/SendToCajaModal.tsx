@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { usePrinter } from '../../stores/printerStatus';
 import { printer } from '../../data/printer';
 import { repos } from '../../data/repositories';
+import { printableFolio } from '../../data/saleFolio';
 import { sendSaleToCaja } from '../../data/saleService';
 import type { Sale } from '../../data/types';
 import { formatMoney } from '../../domain/money';
@@ -16,7 +17,7 @@ import { Modal } from '../../ui/Modal';
 import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
-interface Done { sale: Sale; ticket: string[]; print: { ok: boolean; queued: boolean; error?: string }; online: boolean }
+interface Done { sale: Sale; folio: string; ticket: string[]; print: { ok: boolean; queued: boolean; error?: string }; online: boolean }
 
 /**
  * «Enviar a caja»: registra la venta sin pago (CONTADO, pago pendiente) con el nombre de quien compra.
@@ -55,17 +56,20 @@ export function SendToCajaModal({ open, onClose, onDone }: { open: boolean; onCl
       companyId: ctx.companyId, branch: ctx.branchKey, cashier: ctx.user.name, cashierCode: ctx.user.username, customerId, lines,
       observation: name, allowNoStock: ctx.allowNoStock
     });
-    setBusy(false);
     if (!r.ok) {
+      setBusy(false);
       const msg = r.reason === 'stock' ? 'Stock insuficiente: refresca el inventario y ajusta el ticket.'
         : r.reason === 'shift_closed' ? 'Abre un turno para registrar ventas.'
         : r.reason === 'payment' ? r.error : 'El ticket está vacío.';
       show(msg, 'warn');
       return;
     }
+    // El ticket lleva el nudo que asigna el servidor al grabar la venta (o el folio local si no hay respuesta).
+    const { folio } = await printableFolio(ctx.companyId, r.sale.id);
+    setBusy(false);
     const ticket = renderTicket({
       legalName: ctx.company.legal, rfc: ctx.company.rfc, branchName: ctx.branch?.name ?? '', register: ctx.branch?.register ?? '',
-      cashier: ctx.user.name, folio: r.sale.id, date: new Date(r.sale.createdAt), customerName: r.sale.customerName,
+      cashier: ctx.user.name, folio, date: new Date(r.sale.createdAt), customerName: r.sale.customerName,
       lines: r.sale.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.price, discount: l.discount, listPrice: l.listPrice })),
       priceListName: priceListLabel(useCart.getState().pricing).replace(/^Taller −/, 'taller ') || undefined,
       payments: [], change: 0, kind: 'caja', observation: r.sale.observation
@@ -73,7 +77,7 @@ export function SendToCajaModal({ open, onClose, onDone }: { open: boolean; onCl
     const print = await printer.print(ticket); // sin dinero de por medio: nunca abre el cajón
     await useShift.getState().load(ctx.companyId);
     clear();
-    setDone({ sale: r.sale, ticket, print, online });
+    setDone({ sale: r.sale, folio, ticket, print, online });
     onDone();
   };
 
@@ -99,14 +103,14 @@ export function SendToCajaModal({ open, onClose, onDone }: { open: boolean; onCl
           <p className="pay-footnote">Ticket térmico de 75 mm. La factura se emite por separado desde Facturación.</p>
           <footer className="modal-actions">
             <button className="btn btn-outline" onClick={onClose}>Cancelar</button>
-            <button className="btn btn-primary btn-lg" id="confirmSendCaja" disabled={!name.trim() || busy} onClick={() => void confirm()}>Enviar a caja</button>
+            <button className="btn btn-primary btn-lg" id="confirmSendCaja" disabled={!name.trim() || busy} onClick={() => void confirm()}>{busy ? 'Grabando…' : 'Enviar a caja'}</button>
           </footer>
         </div>
       ) : (
         <div className="success-view">
           <span className="success-mark"><Icon name="i-check" /></span>
           <h3>Venta enviada a caja</h3>
-          <p className="success-sub">Ticket {done.sale.id} guardado en {ctx.branch?.register}.</p>
+          <p className="success-sub">Ticket {done.folio} guardado en {ctx.branch?.register}.</p>
           <strong className="success-amount">{formatMoney(done.sale.total)}</strong>
           <div className="success-rows">
             <div><span>Quien compra</span><strong id="cajaSuccessCustomer">{done.sale.observation}</strong></div>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { usePrinter } from '../../stores/printerStatus';
 import { printer } from '../../data/printer';
 import { listCredits } from '../../data/credits';
+import { printableFolio } from '../../data/saleFolio';
 import { completeSale } from '../../data/saleService';
 import type { ReturnDoc, Sale } from '../../data/types';
 import { formatMoney, toCents } from '../../domain/money';
@@ -24,7 +25,7 @@ const TABS: Array<{ key: Method; icon: string; label: string }> = [
   { key: 'voucher', icon: 'i-check', label: 'Saldo a favor' }
 ];
 
-interface Done { sale: Sale; change: number; ticket: string[]; print: { ok: boolean; queued: boolean; error?: string }; online: boolean }
+interface Done { sale: Sale; folio: string; change: number; ticket: string[]; print: { ok: boolean; queued: boolean; error?: string }; online: boolean }
 
 export function PayModal({ open, onClose, onDone }: { open: boolean; onClose(): void; onDone(): void }) {
   const ctx = useSaleContext();
@@ -84,23 +85,26 @@ export function PayModal({ open, onClose, onDone }: { open: boolean; onClose(): 
       companyId: ctx.companyId, branch: ctx.branchKey, cashier: ctx.user.name, cashierCode: ctx.user.username, customerId, lines,
       payments: tenders, allowNoStock: ctx.allowNoStock
     });
-    setBusy(false);
     if (!r.ok) {
+      setBusy(false);
       const msg = r.reason === 'stock' ? 'Stock insuficiente: refresca el inventario y ajusta el ticket.'
         : r.reason === 'shift_closed' ? 'Abre un turno para registrar ventas.'
         : r.reason === 'payment' ? r.error : 'El ticket está vacío.';
       show(msg, 'warn');
       return;
     }
+    // El ticket lleva el nudo que asigna el servidor al grabar la venta (o el folio local si no hay respuesta).
+    const { folio } = await printableFolio(ctx.companyId, r.sale.id);
+    setBusy(false);
     const ticket = renderTicket({
       legalName: ctx.company.legal, rfc: ctx.company.rfc, branchName: ctx.branch?.name ?? '', register: ctx.branch?.register ?? '',
-      cashier: ctx.user.name, folio: r.sale.id, date: new Date(r.sale.createdAt), customerName: r.sale.customerName,
+      cashier: ctx.user.name, folio, date: new Date(r.sale.createdAt), customerName: r.sale.customerName,
       lines: r.sale.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.price, discount: l.discount, listPrice: l.listPrice })), priceListName: priceListLabel(useCart.getState().pricing).replace(/^Taller −/, 'taller ') || undefined, payments: r.sale.payments ?? [], change: r.change
     }, usePrinter.getState().columns);
     const print = await printer.print(ticket, { openDrawer: (r.sale.payments ?? []).some((p) => p.method === 'cash' && p.amount > 0) });
     await useShift.getState().load(ctx.companyId);
     clear();
-    setDone({ sale: r.sale, change: r.change, ticket, print, online });
+    setDone({ sale: r.sale, folio, change: r.change, ticket, print, online });
     onDone();
   };
 
@@ -239,14 +243,14 @@ export function PayModal({ open, onClose, onDone }: { open: boolean; onClose(): 
           <p className="pay-footnote">Ticket térmico de 75 mm. La factura se emite por separado desde Facturación.</p>
           <footer className="modal-actions">
             <button className="btn btn-outline" onClick={finish}>Cancelar</button>
-            <button className="btn btn-primary btn-lg" id="confirmPay" disabled={!check.ok || busy} onClick={confirm}>Cobrar</button>
+            <button className="btn btn-primary btn-lg" id="confirmPay" disabled={!check.ok || busy} onClick={confirm}>{busy ? 'Grabando…' : 'Cobrar'}</button>
           </footer>
         </div>
       ) : (
         <div className="success-view">
           <span className="success-mark"><Icon name="i-check" /></span>
           <h3>Venta cobrada</h3>
-          <p className="success-sub">Ticket {done.sale.id} guardado en {ctx.branch?.register}.</p>
+          <p className="success-sub">Ticket {done.folio} guardado en {ctx.branch?.register}.</p>
           <strong className="success-amount">{formatMoney(done.sale.total)}</strong>
           <div className="success-rows">
             {done.change > 0 && <div><span>Cambio</span><strong id="successChange">{formatMoney(done.change)}</strong></div>}

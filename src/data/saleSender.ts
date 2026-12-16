@@ -6,7 +6,7 @@ import { repos } from './repositories';
 
 /** Lo que el enviador necesita del backend y del equipo; se inyecta para no acoplar la capa de datos a la sesión. */
 export interface SaleSenderDeps {
-  crearVenta(body: VentaBody, idempotencyKey: string): Promise<{ duplicate: boolean; serverFolio?: string; serverId?: number | string }>;
+  crearVenta(body: VentaBody, idempotencyKey: string): Promise<{ duplicate: boolean; serverFolio?: string; serverId?: number | string; nudo?: string }>;
   context(): Omit<VentaContext, 'cajero' | 'kofu'>;
 }
 
@@ -23,9 +23,14 @@ export function createSaleSender(deps: SaleSenderDeps): SaleSender {
     const body = ventaBody(sale, { ...deps.context(), cajero: p.cashier ?? '', kofu: p.cashierCode ?? '', turno: turnoOf(row.payload) });
     try {
       const r = await deps.crearVenta(body, row.idempotencyKey);
-      // Si el servidor devolvió el IDMAEEDO, se guarda en la venta: los abonos posteriores lo mandan sin consultar la cartera.
-      if (r.serverId !== undefined) await repos.sale.save({ ...((await repos.sale.byId(row.companyId, p.saleId)) ?? sale), idmaeedo: r.serverId });
-      return { kind: 'ok', serverRef: r.serverFolio ?? (r.duplicate ? 'duplicado' : undefined) };
+      // IDMAEEDO (lo usan los abonos) y NUDO (el folio que se imprime) se guardan en la venta si el servidor los devolvió.
+      if (r.serverId !== undefined || r.nudo) {
+        await repos.sale.save({
+          ...((await repos.sale.byId(row.companyId, p.saleId)) ?? sale),
+          ...(r.serverId !== undefined ? { idmaeedo: r.serverId } : {}), ...(r.nudo ? { nudo: r.nudo } : {})
+        });
+      }
+      return { kind: 'ok', serverRef: r.nudo ?? r.serverFolio ?? (r.duplicate ? 'duplicado' : undefined) };
     } catch (e) {
       return classifySendError(e);
     }
