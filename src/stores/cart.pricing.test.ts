@@ -282,3 +282,24 @@ describe('oferta especial de mayoreo (DM_MAY)', () => {
     expect(posnbr.especialMayoreo).toHaveBeenCalledWith('b1');
   });
 });
+
+describe('descuento por efectivo/débito (BICI)', () => {
+  it('la partida nace con el %, tacha el precio normal y lo conserva al cambiar de cliente', async () => {
+    const prod = (await repos.product.byId('bdc', 'b1'))!;
+    useCart.getState().add(prod, ctx, 10);
+    expect(useCart.getState().lines[0]).toMatchObject({ unitPrice: 9000, listPrice: 10000, cashDiscount: 10 });
+    useCart.getState().add(prod, ctx); // otra pieza: misma partida, mismo descuento
+    expect(useCart.getState().lines[0]).toMatchObject({ qty: 2, unitPrice: 9000 });
+    posnbr.cliente.mockResolvedValue(null);
+    await useCart.getState().selectCustomer('bdc', 'T1'); // taller 15% y luego 10% por efectivo
+    expect(useCart.getState().lines[0]).toMatchObject({ unitPrice: 7650, listPrice: 10000, cashDiscount: 10 });
+    await useCart.getState().selectCustomer('bdc', 'public');
+    expect(useCart.getState().lines[0]).toMatchObject({ unitPrice: 9000, listPrice: 10000 });
+  });
+
+  it('sin descuento la partida queda con el precio normal', async () => {
+    const prod = (await repos.product.byId('bdc', 'b1'))!;
+    useCart.getState().add(prod, ctx, undefined);
+    expect(useCart.getState().lines[0]).toEqual({ productId: 'b1', qty: 1, unitPrice: 10000 });
+  });
+});

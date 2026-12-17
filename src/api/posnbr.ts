@@ -75,6 +75,7 @@ export function mapProduct(
   return {
     id: code, companyId, sku: code, techCode: code, name,
     family: families.get(familyCode) ?? familyCode,
+    familyCode: familyCode || undefined,
     price: pesosToCents(raw.publico),
     wholesale: pesosToCents(raw.mayoreo) || undefined,
     priceRule: parseEquation(raw.ECUACION),
@@ -206,6 +207,32 @@ export function mapListaModalidades(data: unknown): ModalidadOpcion[] {
     out.set(code, { code, ...(name && name !== code ? { name } : {}), ...(kosu ? { kosu } : {}), ...(register ? { register } : {}) });
   }
   return [...out.values()];
+}
+
+/**
+ * % de descuento por pago en efectivo/débito (`GET /descuentoefv/`, general, no por producto). El contrato aún no está publicado, así que acepta
+ * un número en la raíz o el primer valor numérico bajo una llave con «descuento»/«efv»/«porcentaje»/«valor» (sin importar mayúsculas), en el objeto,
+ * en un arreglo o dentro de su primer elemento. 0 si no hay descuento; lanza con `success:false`.
+ */
+export function mapDescuentoEfv(data: unknown): number {
+  const d = data as Record<string, unknown> | null;
+  if (d && typeof d === 'object' && !Array.isArray(d) && d.success === false) throw new ApiError('client', 'No se pudo consultar el descuento por efectivo.');
+  const num = (v: unknown): number | null => {
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v.trim()) : NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+  const find = (v: unknown, depth: number): number | null => {
+    const direct = num(v);
+    if (direct !== null) return direct;
+    if (depth > 3 || !v || typeof v !== 'object') return null;
+    if (Array.isArray(v)) return v.length ? find(v[0], depth + 1) : null;
+    const entries = Object.entries(v as Record<string, unknown>);
+    for (const [k, val] of entries) if (/descuento|efv|porcentaje|valor/i.test(k)) { const n = find(val, depth + 1); if (n !== null) return n; }
+    for (const [k, val] of entries) if (k !== 'success' && val && typeof val === 'object') { const n = find(val, depth + 1); if (n !== null) return n; }
+    return null;
+  };
+  const pct = find(d, 0);
+  return pct !== null && pct > 0 ? Math.min(100, pct) : 0;
 }
 
 /** Respuesta de `GET /turnos/`: `{ success, turnos: [{ idTurno: "1", Turno: "TURNO 1   " }] }` (nombre CHAR con relleno). */
@@ -361,6 +388,8 @@ export function createPosnbr(http: AxiosInstance) {
     listaModalidades: async (): Promise<ModalidadOpcion[]> => mapListaModalidades((await http.get('/lista-modalidades/')).data),
     /** Turnos de trabajo para elegir al iniciar sesión (`GET /turnos/`). */
     turnos: async (): Promise<Turno[]> => mapTurnos((await http.get('/turnos/')).data),
+    /** % de descuento por pago en efectivo/débito para la familia BICI (0 = sin descuento). */
+    descuentoEfectivo: async (): Promise<number> => mapDescuentoEfv((await http.get('/descuentoefv/')).data),
     /** ¿El funcionario `kous` tiene el permiso `koop` (p. ej. ST000001)? 404 = sin permiso; red o 5xx lanzan para que quien llama decida. */
     async permiso(kous: string, koop: string): Promise<boolean> {
       try {

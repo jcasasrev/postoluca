@@ -37,6 +37,8 @@ export interface ProductRecord extends Product {
   unit1?: string; unit2?: string; rludpr?: number;
   /** Tipo de producto del backend (TIPR, ej. 'FPN'). */
   tipr?: string;
+  /** Código de familia del backend (p. ej. 'BICI'); `family` lleva el nombre. */
+  familyCode?: string;
   nameNorm: string;
   /** Precio de mayoreo en centavos (campo `mayoreo` del backend). */
   wholesale?: number;

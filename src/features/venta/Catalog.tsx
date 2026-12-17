@@ -6,6 +6,9 @@ import { formatMoney } from '../../domain/money';
 import { useCart } from '../../stores/cart';
 import { useToast } from '../../stores/ui';
 import { Icon } from '../../ui/Icon';
+import { Modal } from '../../ui/Modal';
+import { isCashDiscountFamily } from '../../domain/cashDiscount';
+import { cashDiscountRate } from '../../data/cashDiscountRate';
 import { useCartTotals } from './useCartTotals';
 import { useSaleContext } from './useSaleContext';
 
@@ -36,6 +39,7 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
   const [shown, setShown] = useState(PAGE);
   const [showOutOfStock, setShowOutOfStock] = useState(readShowOutOfStock);
   const input = useRef<HTMLInputElement>(null);
+  const [ask, setAsk] = useState<{ product: ProductRecord; pct: number } | null>(null);
   const { promos } = useCartTotals();
   const today = new Date().toISOString().slice(0, 10);
   const activePromo = promos.find((p) => today >= p.validFrom && today <= p.validTo);
@@ -74,12 +78,30 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
     return [['Todas', base.length] as const, ...counts.entries()];
   }, [all, familyNames, showOutOfStock, ctx.branchKey]);
 
-  const addProduct = (p: ProductRecord) => {
-    const r = add(p, { companyId: ctx.companyId, branch: ctx.branchKey, allowNoStock: ctx.allowNoStock });
+  const addNow = (p: ProductRecord, cashDiscount?: number) => {
+    const r = add(p, { companyId: ctx.companyId, branch: ctx.branchKey, allowNoStock: ctx.allowNoStock }, cashDiscount);
     if (!r.ok && r.reason === 'stock') {
       show(`Stock insuficiente de ${p.name} en ${ctx.branch?.name} (${r.available} ${r.available === 1 ? 'disponible' : 'disponibles'}).`, 'warn');
     }
     if (!r.ok && r.reason === 'company') show('El carrito no puede mezclar empresas.', 'warn');
+    return r.ok;
+  };
+
+  /** Agrega el producto. Una bici (familia BICI) que aún no está en el ticket, con descuento por efectivo vigente, primero pregunta la forma de pago. */
+  const addProduct = async (p: ProductRecord): Promise<boolean> => {
+    const inCart = useCart.getState().lines.some((l) => l.productId === p.id);
+    if (inCart || !isCashDiscountFamily(p)) return addNow(p);
+    const pct = await cashDiscountRate();
+    if (pct <= 0) return addNow(p);
+    setAsk({ product: p, pct });
+    return true; // la pregunta se encarga de agregarlo
+  };
+
+  const answer = (cash: boolean) => {
+    if (!ask) return;
+    setAsk(null);
+    addNow(ask.product, cash ? ask.pct : undefined);
+    input.current?.focus();
   };
 
   return (
@@ -103,7 +125,7 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
             placeholder="Buscar producto, SKU o código de barras"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && listed[0]) { e.preventDefault(); addProduct(listed[0]); }
+              if (e.key === 'Enter' && listed[0]) { e.preventDefault(); void addProduct(listed[0]).then((ok) => { if (ok) setQuery(''); }); }
               if (e.key === 'Escape') setQuery('');
             }}
           />
@@ -132,13 +154,13 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
           const low = !p.service && stock <= p.min;
           const label = p.service ? 'Servicio' : stock <= 0 ? 'Agotado' : `${stock} en stock`;
           return (
-            <button key={p.id} className="product-card" data-product={p.id} aria-label={`Agregar ${p.name}`} onClick={() => addProduct(p)}>
+            <button key={p.id} className="product-card" data-product={p.id} aria-label={`Agregar ${p.name}`} onClick={() => void addProduct(p)}>
               <span className="product-visual">
                 <span className={'stock-chip' + (p.service ? ' service' : low ? ' low' : '')}>{label}</span>
                 <ProductImage url={p.imageUrl} icon={p.icon} alt={p.name} />
               </span>
               <span className="product-body">
-                <span className="product-family">{p.family}</span>
+                <span className="product-family">{p.sku}</span>
                 <span className="product-name">{p.name}</span>
                 <span className="product-foot">
                   <span className="price">{formatMoney(p.price)}<small>IVA inc.</small></span>
@@ -165,6 +187,17 @@ export function Catalog({ focusSignal }: { focusSignal: number }) {
           <button className="btn btn-outline btn-sm" onClick={() => { setQuery(''); setFamily('Todas'); input.current?.focus(); }}>Limpiar búsqueda</button>
         </div>
       )}
+
+      <Modal
+        open={!!ask} onClose={() => { setAsk(null); input.current?.focus(); }} title="¿El pago es en efectivo o débito?" className="confirm-modal"
+        sub={ask ? `${ask.product.name}: con efectivo o tarjeta de débito tiene ${ask.pct}% de descuento.` : undefined}
+        footer={<>
+          <button className="btn btn-outline" id="cashDiscountNo" onClick={() => answer(false)}>No, precio normal</button>
+          <button className="btn btn-primary" id="cashDiscountYes" autoFocus onClick={() => answer(true)}>Sí, aplicar {ask?.pct ?? 0}% de descuento</button>
+        </>}
+      >
+        <span />
+      </Modal>
 
       <div className="catalog-foot">
         <span><kbd>/</kbd> buscar</span><span><kbd>F2</kbd> cobrar</span><span><kbd>F3</kbd> pendiente</span>

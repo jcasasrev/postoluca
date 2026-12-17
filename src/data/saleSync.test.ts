@@ -81,7 +81,7 @@ describe('cuerpo de POST /ventas/', () => {
       cliente: { codigo: 'C1010000', nombre: 'Público en general', lven: 'TABPPZ1P' }, total: 298, subtotal: 256.9, iva: 41.1, cambio: 102
     });
     expect(b.partidas).toEqual([{
-      nulido: '00001', tipr: 'FPN', codigo: 'b1', descripcion: 'Cámara 29" Presta', cantidad: 2, precio: 149, descuento: 0, importe: 298,
+      nulido: '00001', tipr: 'FPN', codigo: 'b1', descripcion: 'Cámara 29" Presta', cantidad: 2, precio: 149, descuento: 0, porcentajedescuento: 0, importe: 298,
       iva: 41.1, subtotal: 256.9, preciosiniva: 128.4483, unidad1: 'PZ', unidad2: 'PZ', udtrpr: 1, rludpr: 1
     }]);
     expect(b.pagos).toEqual([{ tidp: 'EFE', forma: 'EFECTIVO', monto: 400, importe: 298, cambio: 102 }]);

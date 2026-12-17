@@ -32,7 +32,10 @@ export interface VentaBody {
     nulido: string;
     /** Tipo de producto (TIPR); 'FPN' si el catálogo local aún no lo trae. */
     tipr: string;
-    codigo: string; descripcion: string; cantidad: number; precio: number; descuento: number; precioLista?: number; importe: number;
+    codigo: string; descripcion: string; cantidad: number; precio: number; descuento: number;
+    /** % de descuento de la partida (descuento ÷ (precio × cantidad) × 100, 2 decimales); 0 sin descuento. */
+    porcentajedescuento: number;
+    precioLista?: number; importe: number;
     iva: number; subtotal: number; preciosiniva: number; unidad1: string; unidad2: string; udtrpr: number; rludpr: number;
   }>;
   /** Enviar a caja: nombre de quien compra (venta CONTADO sin pagos, se cobra después en caja). */
@@ -52,15 +55,27 @@ const sinIva = (cents: number) => Math.round((cents / 1.16) * 100) / 10000;
 const FORMA = { cash: 'EFECTIVO', card: 'TARJETA', transfer: 'TRANSFERENCIA', voucher: 'NCV' } as const;
 const TIDP = { cash: 'EFE', card: 'TAR', transfer: 'TRA', voucher: 'NCV' } as const;
 
+/**
+ * Descuento total de la partida en centavos: el de lista (taller o pago en efectivo/débito, `listPrice − price` por pieza) más la parte de la
+ * promoción (`discount`). Con descuento de lista `precio` es el precio de lista, de modo que `importe = precio × cantidad − descuento`.
+ */
+export function lineDiscount(l: Pick<SaleLine, 'price' | 'qty' | 'discount' | 'listPrice'>): { unit: number; discount: number } {
+  const unit = l.listPrice && l.listPrice > l.price ? l.listPrice : l.price;
+  return { unit, discount: Math.round((unit - l.price) * l.qty) + (l.discount ?? 0) };
+}
+
+/** % que representa `discount` de `gross` (ambos en centavos), con 2 decimales; 0 si no hay descuento. */
+export const discountPct = (discount: number, gross: number): number => (discount > 0 && gross > 0 ? Math.round((discount / gross) * 10000) / 100 : 0);
+
 /** Partidas del contrato (compartidas por ventas, pendientes y devoluciones) y sus totales en centavos. El IVA se desglosa por partida (redondeo por línea) y el encabezado es la suma: partidas y total cuadran al centavo. */
-export function buildPartidas(saleLines: SaleLine[]): { partidas: VentaBody['partidas']; subtotal: number; iva: number } {
-  const lines = saleLines.map((l) => ({ l, importe: l.price * l.qty - (l.discount ?? 0) })).map((x) => ({ ...x, ...splitIva(x.importe) }));
+export function buildPartidas(saleLines: SaleLine[]): { partidas: VentaBody['partidas']; subtotal: number; iva: number; descuento: number } {
+  const lines = saleLines.map((l) => ({ l, ...lineDiscount(l), importe: l.price * l.qty - (l.discount ?? 0) })).map((x) => ({ ...x, ...splitIva(x.importe) }));
   return {
-    subtotal: lines.reduce((t, x) => t + x.subtotal, 0), iva: lines.reduce((t, x) => t + x.iva, 0),
-    partidas: lines.map(({ l, importe, subtotal: sub, iva: tax }, i) => ({
-      nulido: nulido(i), tipr: l.tipr || DEFAULT_TIPR, codigo: l.productId, descripcion: l.name, cantidad: l.qty, precio: pesos(l.price), descuento: pesos(l.discount ?? 0),
+    subtotal: lines.reduce((t, x) => t + x.subtotal, 0), iva: lines.reduce((t, x) => t + x.iva, 0), descuento: lines.reduce((t, x) => t + x.discount, 0),
+    partidas: lines.map(({ l, unit, discount, importe, subtotal: sub, iva: tax }, i) => ({
+      nulido: nulido(i), tipr: l.tipr || DEFAULT_TIPR, codigo: l.productId, descripcion: l.name, cantidad: l.qty, precio: pesos(unit), descuento: pesos(discount), porcentajedescuento: discountPct(discount, unit * l.qty),
       ...(l.listPrice ? { precioLista: pesos(l.listPrice) } : {}), importe: pesos(importe),
-      iva: pesos(tax), subtotal: pesos(sub), preciosiniva: sinIva(l.price),
+      iva: pesos(tax), subtotal: pesos(sub), preciosiniva: sinIva(unit),
       unidad1: l.unit1 || 'PZ', unidad2: l.unit2 || 'PZ', udtrpr: 1, rludpr: l.rludpr && l.rludpr > 0 ? l.rludpr : 1
     }))
   };
@@ -70,7 +85,7 @@ export function buildPartidas(saleLines: SaleLine[]): { partidas: VentaBody['par
 export function ventaBody(sale: Sale, ctx: VentaContext): VentaBody {
   const credit = sale.method === 'credit';
   const kind = sale.origin === 'layaway' ? 'APARTADO' : credit ? 'CREDITO' : 'CONTADO';
-  const { partidas, subtotal, iva } = buildPartidas(sale.lines);
+  const { partidas, subtotal, iva, descuento } = buildPartidas(sale.lines);
   const pagosBody = pagos(sale);
   // En centavos para comparar sin errores de flotante.
   const abonado = pagosBody.reduce((t, p) => t + Math.round(p.importe * 100), 0);
@@ -81,7 +96,7 @@ export function ventaBody(sale: Sale, ctx: VentaContext): VentaBody {
     // Público en general: código interno C + sucursal + 0000 (solo para el servidor; localmente sigue siendo 'public').
     cliente: { codigo: sale.customerId === 'public' ? `C${ctx.kosu}0000` : sale.customerId, rfc: sale.rfc, nombre: sale.customerName, lven: sale.priceList || (sale.customerId === 'public' ? PUBLIC_LVEN : '') },
     totalarticulos: Math.round(partidas.reduce((t, p) => t + p.cantidad, 0) * 1000) / 1000,
-    subtotal: pesos(subtotal), descuento: pesos(sale.discount ?? 0), iva: pesos(iva), total: pesos(sale.total), cambio: pesos(sale.change ?? 0),
+    subtotal: pesos(subtotal), descuento: pesos(descuento), iva: pesos(iva), total: pesos(sale.total), cambio: pesos(sale.change ?? 0),
     ...(credit && sale.creditDue ? { vencimiento: sale.creditDue } : {}),
     diasvencimiento: sale.creditDays ?? 0,
     partidas,

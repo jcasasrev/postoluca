@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { addLine, changeQty } from '../domain/cart';
+import { applyCashDiscount } from '../domain/cashDiscount';
 import { listPriceFor, unitPriceFor, type PricingCustomer } from '../domain/customerPricing';
 import { refreshCustomer } from '../data/customerRefresh';
 import type { CartLine } from '../domain/types';
@@ -28,7 +29,8 @@ interface CartState {
   specials: Record<string, number | null>;
   /** Cliente de taller: producto → ¿está en la lista de artículos con descuento? (ausente = aún no consultado). */
   workshopItems: Record<string, boolean>;
-  add(product: ProductRecord, ctx: AddContext): AddResult;
+  /** `cashDiscount`: % por pago en efectivo/débito (familia BICI); solo cuenta al crear la partida, si ya existe conserva el suyo. */
+  add(product: ProductRecord, ctx: AddContext, cashDiscount?: number): AddResult;
   changeQty(productId: string, delta: number, stock: number | null): AddResult;
   remove(productId: string): void;
   setCustomer(customerId: string): void;
@@ -71,6 +73,17 @@ async function fetchWorkshopItems(ids: string[]): Promise<Record<string, boolean
   return out;
 }
 
+/**
+ * Precio de la partida: el de la lista del cliente y, si se aceptó el pago en efectivo/débito (BICI), menos ese %.
+ * Con descuento por efectivo el precio «antes» (tachado y `precioLista`) es el de la lista sin ese descuento.
+ */
+function linePrice(product: ProductRecord, pricing: PricingCustomer | null, special: number | null | undefined, allowed: boolean | undefined, cashDiscount?: number): { unit: number; list?: number } {
+  const base = unitPriceFor(product, pricing, special, allowed);
+  const list = listPriceFor(product, pricing, allowed, special);
+  const unit = applyCashDiscount(base, cashDiscount);
+  return { unit, list: unit < base ? list ?? base : list };
+}
+
 export const useCart = create<CartState>((set, get) => ({
   companyId: null,
   lines: [],
@@ -79,7 +92,7 @@ export const useCart = create<CartState>((set, get) => ({
   specials: {},
   workshopItems: {},
 
-  add(product, ctx) {
+  add(product, ctx, cashDiscount) {
     const { lines, companyId } = get();
     if (lines.length && companyId && companyId !== ctx.companyId) return { ok: false, reason: 'company' };
     const queued = lines.find((l) => l.productId === product.id)?.qty ?? 0;
@@ -89,7 +102,8 @@ export const useCart = create<CartState>((set, get) => ({
     }
     const { pricing, specials, workshopItems } = get();
     const allowed = workshopItems[product.id];
-    set({ lines: addLine(lines, product, unitPriceFor(product, pricing, specials[product.id], allowed), listPriceFor(product, pricing, allowed, specials[product.id])), companyId: ctx.companyId });
+    const price = linePrice(product, pricing, specials[product.id], allowed, cashDiscount);
+    set({ lines: addLine(lines, product, price.unit, price.list, cashDiscount), companyId: ctx.companyId });
     // La oferta especial (mayoreo/público) o la elegibilidad de taller de este producto aún no se conoce; se consulta y se reprecia la partida.
     const unknown = specials[product.id] === undefined || (pricing?.type === 'taller' && allowed === undefined);
     if (unknown) void get().syncPricing(ctx.companyId, false);
@@ -139,7 +153,7 @@ export const useCart = create<CartState>((set, get) => ({
     const prices = new Map<string, { unit: number; list?: number }>();
     for (const l of get().lines) {
       const prod = await repos.product.byId(companyId, l.productId);
-      if (prod) prices.set(l.productId, { unit: unitPriceFor(prod, pricing, specials[l.productId], workshopItems[l.productId]), list: listPriceFor(prod, pricing, workshopItems[l.productId], specials[l.productId]) });
+      if (prod) prices.set(l.productId, linePrice(prod, pricing, specials[l.productId], workshopItems[l.productId], l.cashDiscount));
     }
     let changed = false;
     set({

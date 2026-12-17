@@ -19,6 +19,8 @@ export interface CartLine {
   unitPrice: number;
   /** Precio de lista (público) cuando el cliente tiene descuento de taller: la diferencia se muestra como descuento. */
   listPrice?: number;
+  /** % de descuento por pago en efectivo/débito (familia BICI, `/descuentoefv/`) aceptado al agregar el artículo. */
+  cashDiscount?: number;
 }
 
 export type PromotionKind = 'percent' | 'qty' | 'combo';
