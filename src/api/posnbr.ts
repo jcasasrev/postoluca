@@ -13,6 +13,7 @@ import { toCents } from '../domain/money';
 import { ApiError } from './errors';
 import type { PagoBody } from './pagoBody';
 import { mapPendiente, mapPendienteLinea, pendienteRows, type PendienteBody, type PendienteLinea, type PendienteResumen } from './pendientes';
+import { mapRecientes, type RecienteVenta } from './recientes';
 import type { DevolucionBody } from './devolucionBody';
 import type { VentaBody } from './ventaBody';
 
@@ -472,6 +473,8 @@ export function createPosnbr(http: AxiosInstance) {
     ventasPendientes: async (kosu: string): Promise<PendienteResumen[]> =>
       pendienteRows((await http.get(`/ventas-pendientes/${seg(kosu)}`)).data, 'kasiedo', 'ventasPendientes', 'pendientes')
         .map(mapPendiente).filter((p): p is PendienteResumen => p !== null),
+    /** Ventas recientes de la sucursal (`GET /recientes/:sucursal`), agrupadas por documento; sin precios ni totales. */
+    recientes: async (kosu: string): Promise<RecienteVenta[]> => mapRecientes((await http.get(`/recientes/${seg(kosu)}`)).data),
     /** Artículos de una venta pendiente (`GET /detalle-kasiedo/:idmaeedo`). */
     detallePendiente: async (idmaeedo: number | string): Promise<PendienteLinea[]> =>
       pendienteRows((await http.get(`/detalle-kasiedo/${seg(String(idmaeedo))}`)).data, 'detalleKasiedo', 'detalle', 'partidas')

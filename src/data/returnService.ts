@@ -12,6 +12,11 @@ export interface RegisterReturnInput {
   companyId: string;
   branch: BranchKey;
   saleId: string;
+  /**
+   * Venta de la lista del servidor (`/recientes/`) que no está grabada en este equipo. Se usa en lugar de buscar `saleId` y no se guarda
+   * en Dexie (no debe sumar a reportes ni al turno de esta caja); el servidor lleva el control de lo ya devuelto.
+   */
+  sale?: Sale;
   requested: ReturnRequest[];
   reason: string;
   /** `credit` = saldo a favor del cliente (sin mover caja) para pagar una nueva venta; solo clientes identificados. */
@@ -36,7 +41,8 @@ export const registerReturn = (input: RegisterReturnInput) => atomic(() => regis
 
 async function registerReturnTx(input: RegisterReturnInput): Promise<RegisterReturnResult> {
   const { companyId, branch } = input;
-  const sale = await repos.sale.byId(companyId, input.saleId);
+  const external = input.sale && input.sale.id === input.saleId ? input.sale : undefined;
+  const sale = external ? { ...external, lines: external.lines.map((l) => ({ ...l })) } : await repos.sale.byId(companyId, input.saleId);
   if (!sale) return { ok: false, reason: 'not_found' };
   if (!input.authorizedBy.trim()) return { ok: false, reason: 'authorization_required' };
   // Enviada a caja sin pago: no hubo dinero cobrado que reembolsar ni que aplicar a un cambio.
@@ -85,7 +91,7 @@ async function registerReturnTx(input: RegisterReturnInput): Promise<RegisterRet
     const customer = await repos.customer.byId(companyId, sale.customerId);
     if (customer) await repos.customer.save({ ...customer, balance: Math.max(0, customer.balance - creditApplied) });
   }
-  await repos.sale.save(sale);
+  if (!external) await repos.sale.save(sale);
 
   if (input.restock) {
     for (const a of asked) {

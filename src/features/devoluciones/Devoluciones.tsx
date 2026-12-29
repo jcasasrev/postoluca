@@ -4,6 +4,7 @@ import { norm } from '../../data/seed/helpers';
 import { registerReturn, UNPAID_RETURN } from '../../data/returnService';
 import { printer } from '../../data/printer';
 import { returnTickets } from './returnTickets';
+import { findRecentSale, listRecentSales, saleForReturn, type RecentSale } from '../../data/recentSales';
 import type { PayMethod, ProductRecord, Sale } from '../../data/types';
 import { formatMoney } from '../../domain/money';
 import { returnTotal, settleExchange } from '../../domain/returns';
@@ -15,7 +16,7 @@ import { Modal } from '../../ui/Modal';
 import { useGuard } from '../../ui/useGuard';
 import { useSaleContext } from '../venta/useSaleContext';
 
-const timeFmt = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+const dateTimeFmt = new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const REASONS = [
   ['defectuoso', 'Producto defectuoso'], ['incorrecto', 'Talla o modelo incorrecto'], ['cambio', 'Cliente cambió de opinión'],
   ['incompleto', 'Pedido incompleto'], ['otro', 'Otro motivo']
@@ -25,9 +26,12 @@ export function Devoluciones() {
   const ctx = useSaleContext();
   const authorize = useSession((s) => s.authorize);
   const show = useToast((s) => s.show);
-  const [sales, setSales] = useState<Sale[]>([]);
+  const [recent, setRecent] = useState<RecentSale[]>([]);
+  const [recentOffline, setRecentOffline] = useState(false);
+  const [loadingRecent, setLoadingRecent] = useState(true);
   const [products, setProducts] = useState<ProductRecord[]>([]);
-  const [saleId, setSaleId] = useState<string | null>(null);
+  /** Venta abierta para devolver; `catalogPrice` = venta del servidor con precios del catálogo (la lista no trae precios). */
+  const [opened, setOpened] = useState<{ key: string; sale: Sale; catalogPrice: boolean; missing: number } | null>(null);
   const [query, setQuery] = useState('');
   const [notFound, setNotFound] = useState(false);
   const [qty, setQty] = useState<number[]>([]);
@@ -43,26 +47,30 @@ export function Devoluciones() {
   const [success, setSuccess] = useState<{ title: string; text: string; tickets?: { ret: string[]; sale?: string[] }; printed?: string } | null>(null);
 
   const load = useCallback(async () => {
-    const list = await repos.sale.listByBranch(ctx.companyId, ctx.branchKey);
-    setSales(list.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    setLoadingRecent(true);
+    try {
+      const r = await listRecentSales(ctx.companyId, ctx.branchKey);
+      setRecent(r.items); setRecentOffline(r.offline);
+    } finally { setLoadingRecent(false); }
     setProducts(await repos.product.list(ctx.companyId));
   }, [ctx.companyId, ctx.branchKey]);
   useEffect(() => { void load(); }, [load]);
 
-  const sale = sales.find((s) => s.id === saleId) ?? null;
+  const sale = opened?.sale ?? null;
 
-  const openSale = (s: Sale) => {
-    setSaleId(s.id); setQty(s.lines.map(() => 0)); setReason('defectuoso'); setResolution('refund');
+  const openSale = async (item: RecentSale) => {
+    const r = await saleForReturn(ctx.companyId, ctx.branchKey, item);
+    const s = r.sale;
+    setOpened({ key: item.key, ...r }); setQty(s.lines.map(() => 0)); setReason('defectuoso'); setResolution('refund');
     setRefund(['cash', 'card', 'transfer'].includes(s.method) ? s.method : 'cash'); setRestock(true);
     setExchange({}); setExchangeQuery(''); setNotFound(false); setSuccess(null);
   };
 
-  const search = () => {
-    const q = query.trim().toUpperCase();
-    if (!q) { show('Escribe el folio del ticket que quieres devolver.', 'warn'); return; }
-    const found = sales.find((s) => s.id.toUpperCase() === q);
-    if (!found) { setSaleId(null); setNotFound(true); return; }
-    openSale(found);
+  const search = async () => {
+    if (!query.trim()) { show('Escribe el folio del ticket que quieres devolver.', 'warn'); return; }
+    const found = await findRecentSale(ctx.companyId, recent, query);
+    if (!found) { setOpened(null); setNotFound(true); return; }
+    await openSale(found);
   };
 
   const requested = sale ? sale.lines.map((l, i) => ({ productId: l.productId, qty: qty[i] ?? 0 })).filter((r) => r.qty > 0) : [];
@@ -94,7 +102,7 @@ export function Devoluciones() {
     if (!sale) return;
     if (!authorize(pin)) { setPinError('PIN de gerente incorrecto.'); return; }
     const r = await registerReturn({
-      companyId: ctx.companyId, branch: ctx.branchKey, saleId: sale.id, requested, reason, resolution,
+      companyId: ctx.companyId, branch: ctx.branchKey, saleId: sale.id, ...(opened?.catalogPrice ? { sale } : {}), requested, reason, resolution,
       refundMethod: refund, restock, authorizedBy: 'Gerente', cashier: ctx.user.name, cashierCode: ctx.user.username, exchange: exchangeLines.map((e) => ({ productId: e.product.id, qty: e.qty }))
     });
     if (!r.ok) {
@@ -114,7 +122,7 @@ export function Devoluciones() {
       title: `Devolución ${r.doc.id} registrada${r.exchangeSale ? ` · venta ${r.exchangeSale.id}` : ''}`,
       text: (r.doc.creditNoteRequired ? 'Se generará nota de crédito. ' : '') + (r.doc.credit ? `Saldo a favor ${formatMoney(r.doc.credit.remaining)} para ${r.doc.customer?.name ?? 'el cliente'}, vence ${r.doc.credit.expiresAt}. ` : '') + (r.exchangeSale ? `Cambio: se generó la venta ${r.exchangeSale.id} pagada con esta nota de crédito. ` : '') + 'Queda en cola de sincronización.'
     });
-    setSaleId(null);
+    setOpened(null);
     await load();
     await useShift.getState().load(ctx.companyId);
   });
@@ -138,29 +146,35 @@ export function Devoluciones() {
         <section className="panel return-panel">
           <div className="panel-head">
             <div><h3 className="panel-title">Ticket original</h3><p className="panel-sub">Búsqueda por folio de esta empresa y sucursal</p></div>
-            <span className="tag">{sales.length} {sales.length === 1 ? 'venta reciente' : 'ventas recientes'}</span>
+            <span className="tag">{recent.length} {recent.length === 1 ? 'venta reciente' : 'ventas recientes'}</span>
           </div>
           <div className="panel-body">
             <div className="return-search-row">
               <label className="search-field">
                 <Icon name="i-search" />
                 <input id="returnSearch" type="search" placeholder="Folio del ticket, ej. T-001283" autoComplete="off" aria-label="Buscar ticket para devolución"
-                  value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && search()} />
+                  value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void search(); }} />
               </label>
-              <button className="btn btn-primary" id="returnSearchBtn" onClick={search}>Buscar ticket</button>
+              <button className="btn btn-primary" id="returnSearchBtn" onClick={() => void search()}>Buscar ticket</button>
             </div>
             {notFound && <div className="return-not-found"><Icon name="i-alert" /><p>No se encontró un ticket con ese folio en la sucursal activa.</p></div>}
 
             {sale && (
               <div className="return-sale">
                 <div className="return-sale-head">
-                  <div className="return-sale-id"><strong>{sale.id}</strong><span>{timeFmt.format(new Date(sale.createdAt))}, {sale.methodLabel}</span></div>
+                  <div className="return-sale-id"><strong>{sale.nudo ?? sale.id}</strong><span>{sale.createdAt ? dateTimeFmt.format(new Date(sale.createdAt)) : ''}{opened?.catalogPrice ? '' : `, ${sale.methodLabel}`}</span></div>
                   <div className="return-sale-client"><strong>{sale.customerName}</strong><span>{sale.rfc || 'Sin RFC'}</span></div>
                   <div className="return-sale-tags">
                     <span className={'tag ' + (sale.status === 'Facturado' ? 'info' : 'muted')}>{sale.status === 'Facturado' ? 'CFDI emitido' : 'Ticket sin factura'}</span>
-                    <span className="tag">{formatMoney(sale.total)}</span>
+                    {!opened?.catalogPrice && <span className="tag">{formatMoney(sale.total)}</span>}
                   </div>
                 </div>
+                {opened?.catalogPrice && (
+                  <p className="inline-note"><Icon name="i-info" />
+                    Venta del servidor: la lista no trae precios, el reembolso se calcula con el precio de catálogo.
+                    {opened.missing > 0 && ` ${opened.missing} ${opened.missing === 1 ? 'artículo no está' : 'artículos no están'} en el catálogo de este equipo y no se pueden devolver aquí.`}
+                  </p>
+                )}
                 <div className="return-lines">
                   {sale.lines.map((l, i) => {
                     const available = l.qty - l.returned;
@@ -185,15 +199,17 @@ export function Devoluciones() {
             <div className="return-recent">
               <p className="return-section-label">Ventas recientes</p>
               <div className="return-recent-list">
-                {sales.map((s) => (
-                  <button key={s.id} className={'return-recent-item' + (s.id === saleId ? ' is-active' : '')} onClick={() => openSale(s)}>
-                    <span className="return-recent-id">{s.id}</span>
-                    <span className="return-recent-client">{s.customerName}, {timeFmt.format(new Date(s.createdAt))}</span>
-                    {s.status === 'Facturado' && <span className="tag info">Facturado</span>}
-                    <strong>{formatMoney(s.total)}</strong>
+                {recentOffline && <p className="empty-line">Sin conexión con el servidor: se muestran solo las ventas de este equipo.</p>}
+                {recent.map((s) => (
+                  <button key={s.key} className={'return-recent-item' + (s.key === opened?.key ? ' is-active' : '')} onClick={() => void openSale(s)}>
+                    <span className="return-recent-id">{s.folio}</span>
+                    <span className="return-recent-client">{s.customerName}{s.createdAt ? `, ${dateTimeFmt.format(new Date(s.createdAt))}` : ''}{s.seller ? `, ${s.seller}` : ''}</span>
+                    {s.invoiced && <span className="tag info">Facturado</span>}
+                    <strong>{s.total !== undefined ? formatMoney(s.total) : `${s.pieces} ${s.pieces === 1 ? 'pza' : 'pzas'}`}</strong>
                   </button>
                 ))}
-                {sales.length === 0 && <p className="empty-line">Sin ventas recientes en esta sucursal.</p>}
+                {!loadingRecent && recent.length === 0 && <p className="empty-line">Sin ventas recientes en esta sucursal.</p>}
+                {loadingRecent && recent.length === 0 && <p className="empty-line">Cargando ventas recientes…</p>}
               </div>
             </div>
           </div>
